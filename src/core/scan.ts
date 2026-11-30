@@ -148,9 +148,11 @@ export function scanMjml(source: string, isEndingTag: (name: string) => boolean)
         while (k < source.length && /\s/.test(source[k] as string)) k++;
         const q = source[k];
         if (q === '"' || q === "'") {
-          const close = source.indexOf(q, k + 1);
+          // A marker inside the value may hold quotes of its own: `href="{{ link "x" }}"`.
+          let close = k + 1;
+          while (close < source.length && source[close] !== q) close = skipMarker(close) ?? close + 1;
           valueStart = k + 1;
-          valueEnd = close < 0 ? source.length : close;
+          valueEnd = Math.min(close, source.length);
           j = valueEnd + 1;
         } else {
           valueStart = k;

@@ -66,6 +66,7 @@ describe('maizzle tailwindcss', () => {
         {
           selector: '.parent .child',
           media: [],
+          supports: [],
           declarations: [{ prop: 'color', value: '#654321', important: false }],
         },
       ]);
@@ -154,6 +155,7 @@ describe('maizzle tailwindcss', () => {
         {
           selector: '.mq',
           media: ['(max-width: 600px)'],
+          supports: [],
           declarations: [{ prop: 'color', value: '#123456', important: false }],
         },
       ]);

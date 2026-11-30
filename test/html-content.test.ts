@@ -92,3 +92,19 @@ describe('class on HTML inside ending tags', () => {
     expect(diagnostics).toEqual([]);
   });
 });
+
+describe('quotes in generated attribute values', () => {
+  it('escapes double quotes rather than changing the CSS', async () => {
+    const { mjml, html } = await render(doc(`<mj-text><p class="content-['don\\'t']">x</p></mj-text>`));
+    expect(mjml).toContain('<p style="content: &quot;don\'t&quot;">x</p>');
+    expect(html).toContain("content: &quot;don't&quot;");
+  });
+
+  it("escapes a single-quoted attribute's own quote", async () => {
+    const { mjml } = await render(
+      doc(`<mj-text><span style='color:red' class="font-body">x</span></mj-text>`),
+      { theme: { fonts: { body: '"Open Sans", Arial' } } },
+    );
+    expect(mjml).toContain(`<span style='font-family: &#39;Open Sans&#39;, Arial; color:red'>x</span>`);
+  });
+});

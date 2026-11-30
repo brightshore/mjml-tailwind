@@ -74,3 +74,22 @@ describe('head-style fallbacks', () => {
     expect(mjml).toMatch(/\.mjtw-2 \{ box-shadow: [^}]+; \}/);
   });
 });
+
+describe('head rule conditions and names', () => {
+  it('keeps @supports conditions around the head rule', async () => {
+    const { mjml } = await render(doc('<mj-text class="supports-[display:grid]:text-red-500">Hi</mj-text>'));
+    expect(mjml).toContain('@supports (display: grid) {\n  .mjtw-1 > div { color: #fb2c36 !important; }\n}');
+  });
+
+  it('never generates a class name the template already uses', async () => {
+    const { mjml } = await render(
+      doc(
+        '<mj-text css-class="mjtw-1">a</mj-text>\n<mj-raw><style>.mjtw-2 { color: red }</style></mj-raw>\n<mj-text class="hover:underline">c</mj-text>',
+      ),
+    );
+    expect(mjml).toContain('<mj-text css-class="mjtw-3">c</mj-text>');
+    expect(mjml).toContain('.mjtw-3 > div:hover');
+    expect(mjml).not.toMatch(/\.mjtw-1\b/);
+    expect(mjml.match(/\.mjtw-2\b/g)).toHaveLength(1);
+  });
+});

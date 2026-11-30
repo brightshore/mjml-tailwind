@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { resolveVars } from '../src/core/lower.js';
-import { attrsOf, doc, render, tw } from './helpers.js';
+import { attrsOf, doc, render, rewrite, tw } from './helpers.js';
 
 describe('arbitrary values, modifiers and extensions', () => {
   it('handles arbitrary values', async () => {
@@ -110,5 +110,29 @@ describe('quoted strings', () => {
     const content = (classes: string) => t.lower(classes).base.find((d) => d.prop === 'content')?.value;
     expect(content("content-['a__b']")).toMatch(/^(['"])a {2}b\1$/);
     expect(content("content-[',,']")).toMatch(/^(['"]),,\1$/);
+  });
+});
+
+describe('values that stay as written', () => {
+  it('converts rem only outside quoted strings', async () => {
+    const t = await tw();
+    const decls = t.lower("content-['a_1rem'] mt-[1rem]").base;
+    expect(decls.find((d) => d.prop === 'content')?.value).toMatch(/^(['"])a 1rem\1$/);
+    expect(decls.find((d) => d.prop === 'margin-top')?.value).toBe('16px');
+  });
+
+  it('keeps an unfoldable calc() as written, like React Email, and warns naming the class', async () => {
+    const { mjml, diagnostics } = await rewrite(
+      doc('<mj-image src="https://example.com/a.png" class="w-[calc(100%_-_1rem)] mx-auto" />'),
+    );
+    expect(mjml).toContain('.mjtw-1 img { width: calc(100% - 16px); }');
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'unfolded-calc',
+        className: 'w-[calc(100%_-_1rem)]',
+      }),
+    );
+    expect(diagnostics.filter((d) => d.code === 'unfolded-calc')).toHaveLength(1);
   });
 });

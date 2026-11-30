@@ -29,6 +29,13 @@ export interface ClassException {
   classes: string;
   context: Context;
   reason: string;
+  /**
+   * The difference this exception accepts, after every normalization rule: the `prop:value`
+   * entries only we write, and those only React Email writes (variant rows prefix them with their
+   * condition and selector). Any other difference is still unexpected.
+   */
+  ours: string[];
+  theirs: string[];
 }
 
 const mapValues = (fn: (value: string, prop: string) => string) => (decls: Decl[]) =>
@@ -668,58 +675,81 @@ function dropZeroSpread(d: Decl): Decl {
  * Entries whose difference no rule covers but where our output is right or acceptable for email.
  */
 export const CLASS_EXCEPTIONS: ClassException[] = [
-  ...['@sm:underline', 'starting:opacity-0'].map((classes) => ({
+  ...(
+    [
+      ['@sm:underline', 'base', ['text-decoration:underline']],
+      ['starting:opacity-0', 'base', ['opacity:0']],
+      ['@sm:hover:underline', 'variant', ['(hover:hover) &:hover: text-decoration:underline']],
+      ['sm:@md:underline', 'variant', ['min:sm &: text-decoration:underline']],
+    ] as const
+  ).map(([classes, context, theirs]) => ({
     classes,
-    context: 'base' as const,
+    context,
     reason:
       'Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing.',
+    ours: [],
+    theirs: [...theirs],
   })),
-  ...['@sm:hover:underline', 'sm:@md:underline'].map((classes) => ({
-    classes,
-    context: 'variant' as const,
-    reason:
-      'A container query, which email clients do not support. We accept the class with a warning diagnostic and write nothing.',
-  })),
-  ...['bg-linear-to-r', 'bg-linear-to-b', 'bg-radial'].map((classes) => ({
+  ...(
+    [
+      ['bg-linear-to-r', 'background-image:linear-gradient(var(--tw-gradient-stops))'],
+      ['bg-linear-to-b', 'background-image:linear-gradient(var(--tw-gradient-stops))'],
+      ['bg-radial', 'background-image:radial-gradient(var(--tw-gradient-stops))'],
+    ] as const
+  ).map(([classes, theirs]) => ({
     classes,
     context: 'base' as const,
     reason:
       'With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration.',
+    ours: [],
+    theirs: [theirs],
   })),
   {
     classes: 'leading-7 text-xl',
     context: 'base',
     reason:
       "Tailwind's text-* line height is `var(--tw-leading, …)`, which leading-* sets, so leading-7 wins whatever the order (28px). React Email resolves the variable without the element's other classes and gets text-xl's 1.4.",
+    ours: ['line-height:28px'],
+    theirs: ['line-height:1.4'],
   },
   {
     classes: 'tabular-nums slashed-zero',
     context: 'base',
     reason:
       "Tailwind's font-variant-numeric utilities compose through custom properties, so both apply. React Email resolves them per class and keeps only the last.",
+    ours: ['font-variant-numeric:slashed-zero tabular-nums'],
+    theirs: ['font-variant-numeric:slashed-zero'],
   },
   {
     classes: 'grayscale blur-sm',
     context: 'base',
     reason:
       "Tailwind's filter utilities compose through custom properties, so both filters apply. React Email resolves them per class and keeps only the last.",
+    ours: ['filter:blur(8px) grayscale()'],
+    theirs: ['filter:blur(8px)'],
   },
   {
     classes: 'container',
     context: 'variant',
     reason:
       "The container's max-width follows the sm breakpoint, which is MJML's 480px here and 40rem in React Email.",
+    ours: ['min:sm &: max-width:480px'],
+    theirs: ['min:sm &: max-width:640px'],
   },
   {
     classes: '[background:url(x.png)_no-repeat]',
     context: 'base',
     reason:
       'React Email drops the space between `url(x.png)` and `no-repeat`; ours keeps the two values apart.',
+    ours: ['background:url(x.png) no-repeat'],
+    theirs: ['background:url(x.png)no-repeat'],
   },
   {
     classes: 'bg-[position:center_top]',
     context: 'base',
     reason:
       'lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position.',
+    ours: ['background-position:top'],
+    theirs: ['background-position:center top'],
   },
 ];

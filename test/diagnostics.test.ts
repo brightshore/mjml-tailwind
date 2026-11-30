@@ -117,9 +117,11 @@ describe('in-place attribute edits keep the template valid', () => {
       theme,
     );
     expect(mjml).toContain(
-      `<mj-text font-family='"Helvetica Neue", Arial, sans-serif' color="#ffffff" css-class='intro mjtw-1'>`,
+      `<mj-text font-family='&#39;Helvetica Neue&#39;, Arial, sans-serif' color="#ffffff" css-class='intro mjtw-1'>`,
     );
-    expect(mjml).toContain(`<p style='font-family: "Helvetica Neue", Arial, sans-serif; color:red'>x</p>`);
+    expect(mjml).toContain(
+      `<p style='font-family: &#39;Helvetica Neue&#39;, Arial, sans-serif; color:red'>x</p>`,
+    );
   });
 });
 

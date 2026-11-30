@@ -123,6 +123,20 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
     elements.push({ tag, classAttr, classes, ...(spec ? { spec } : {}) });
   }
 
+  // Which classes leave a calc() that couldn't be folded: rare, so classes are only lowered one by
+  // one for elements whose output has one.
+  const byClass = new Map<string, LoweredElement | undefined>();
+  const unfoldedCalc = (el: Element, lowered: LoweredElement): [string, string][] => {
+    if (!hasCalc(lowered)) return [];
+    const out: [string, string][] = [];
+    for (const cls of el.classes) {
+      if (!byClass.has(cls)) byClass.set(cls, lowerElements([[cls]], deps).lowered[0]);
+      const own = byClass.get(cls);
+      const decl = own && allDecls(own).find((d) => CALC.test(d.value));
+      if (decl) out.push([cls, decl.prop]);
+    }
+    return out;
+  };
   const { lowered, unknown, markers } = lowerElements(
     elements.map((e) => e.classes),
     deps,
@@ -133,6 +147,15 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
         severity: 'warning',
         code: 'unsupported-on-tag',
         message: `"${cls}" ${reason}.`,
+        className: cls,
+        at: el.classAttr.valueStart + classOffset(el.classAttr.value, cls),
+        tag: el.tag,
+      });
+    for (const [cls, prop] of unfoldedCalc(el, lowered[i] as LoweredElement))
+      report({
+        severity: 'warning',
+        code: 'unfolded-calc',
+        message: `"${cls}" leaves calc() in ${prop}: its terms can't be folded into one length (percentages and lengths mixed, say), and Outlook and some other clients ignore calc(), so the declaration is dropped there.`,
         className: cls,
         at: el.classAttr.valueStart + classOffset(el.classAttr.value, cls),
         tag: el.tag,
@@ -153,11 +176,20 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
   const inlineRules: HeadRule[] = [];
   const headRules: HeadRule[] = [];
   let usesDark = false;
+  // Generated class names skip any mjtw-N the template already uses, so an author's class or an
+  // earlier run's output can't pick up these rules.
+  const taken = new Set(source.match(/\bmjtw-\d+\b/g) ?? []);
   let counter = 0;
+  const nextName = (from: number): number => {
+    let n = from + 1;
+    while (taken.has(`mjtw-${n}`)) n++;
+    return n;
+  };
 
   elements.forEach((el, index) => {
     const b = lowered[index] as LoweredElement;
-    const generated = `mjtw-${counter + 1}`;
+    const number = nextName(counter);
+    const generated = `mjtw-${number}`;
     let needsClass = false;
     const fallbackProps: string[] = [];
     const name = el.tag.name.toLowerCase();
@@ -230,13 +262,14 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
         headRules.push({
           selector: retarget(h.rule.selector, h.rule.className, target),
           media: headMedia(h.rule.media),
+          supports: h.rule.supports,
           decls,
         });
       }
     }
 
     if (needsClass) {
-      counter++;
+      counter = number;
       if (el.spec) {
         const existing = el.tag.attrs.find((a) => a.name.toLowerCase() === 'css-class');
         if (existing)
@@ -445,6 +478,16 @@ export function lowerElements(
   return { lowered, unknown, markers: markerLists };
 }
 
+const CALC = /\bcalc\(/;
+
+function allDecls(el: LoweredElement): Decl[] {
+  return [...el.base, ...el.dark, ...el.autoDark, ...el.mobile, ...el.head.flatMap((h) => h.decls)];
+}
+
+function hasCalc(el: LoweredElement): boolean {
+  return allDecls(el).some((d) => CALC.test(d.value));
+}
+
 function contextOf(rule: ClassRule): Context {
   if (rule.supports.length) return 'head';
   const tokens = classTokens(rule.selector);
@@ -492,7 +535,7 @@ function spaceBefore(source: string, at: number): number {
 
 /**
  * Rewrites an attribute's value in place, keeping its quote character: a quote of the same kind
- * inside the value is swapped for the other kind. An unquoted or bare attribute gets double quotes.
+ * inside the value is escaped as an entity. An unquoted or bare attribute gets double quotes.
  */
 function setAttributeValue(
   source: string,
@@ -504,7 +547,8 @@ function setAttributeValue(
   if (!source.slice(attr.start, attr.end).includes('='))
     return { start: attr.end, end: attr.end, text: `=${quoted}` };
   const quote = source[attr.valueStart - 1];
-  if (quote === "'") return { start: attr.valueStart, end: attr.valueEnd, text: value.replace(/'/g, '"') };
+  if (quote === "'")
+    return { start: attr.valueStart, end: attr.valueEnd, text: value.trim().replace(/'/g, '&#39;') };
   if (quote === '"') return { start: attr.valueStart, end: attr.valueEnd, text: attributeValue(value) };
   return { start: attr.valueStart, end: attr.valueEnd, text: quoted };
 }

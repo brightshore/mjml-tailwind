@@ -268,9 +268,12 @@ function indexOfVar(value: string, from: number): number {
 }
 
 export function remToPx(value: string): string {
-  return value.replace(/(^|[\s(,+*/-])(-?\d*\.?\d+)rem\b/g, (_m, pre: string, n: string) => {
-    return `${pre}${trimNumber(Number(n) * 16)}px`;
-  });
+  // Only outside quoted strings: `content: 'a 1rem'` keeps its text.
+  return outsideStrings(value, (part) =>
+    part.replace(/(^|[\s(,+*/-])(-?\d*\.?\d+)rem\b/g, (_m, pre: string, n: string) => {
+      return `${pre}${trimNumber(Number(n) * 16)}px`;
+    }),
+  );
 }
 
 const UNSAFE = /\b(?:lab|lch|oklab|oklch|color|color-mix|hwb|var)\(/i;

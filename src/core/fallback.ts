@@ -26,6 +26,8 @@ export function innerSelector(tag: string, hasHref: boolean): string {
 export interface HeadRule {
   selector: string;
   media: string[];
+  /** @supports conditions (from supports-* variants), outermost first. */
+  supports?: string[];
   decls: Decl[];
 }
 
@@ -60,18 +62,21 @@ export function joinMedia(media: string[]): string {
 
 /** Head CSS for a list of rules, grouped by media in first-seen order. */
 export function renderRules(rules: HeadRule[], important: boolean): string {
-  const groups = new Map<string, HeadRule[]>();
+  const groups = new Map<string, { media: string; supports: string[]; rules: HeadRule[] }>();
   for (const r of rules) {
-    const key = joinMedia(r.media);
+    const media = joinMedia(r.media);
+    const supports = r.supports ?? [];
+    const key = JSON.stringify([supports, media]);
     const group = groups.get(key);
-    if (group) group.push(r);
-    else groups.set(key, [r]);
+    if (group) group.rules.push(r);
+    else groups.set(key, { media, supports, rules: [r] });
   }
   const out: string[] = [];
-  for (const [media, list] of groups) {
-    const body = list.map((r) => `${r.selector} { ${serializeDecls(r.decls, important)} }`);
-    if (!media) out.push(...body);
-    else out.push(`@media ${media} {\n${body.map((b) => `  ${b}`).join('\n')}\n}`);
+  for (const { media, supports, rules: list } of groups.values()) {
+    let lines = list.map((r) => `${r.selector} { ${serializeDecls(r.decls, important)} }`);
+    const wrappers = [...supports.map((c) => `@supports ${c}`), ...(media ? [`@media ${media}`] : [])];
+    for (const at of wrappers.reverse()) lines = [`${at} {`, ...lines.map((l) => `  ${l}`), '}'];
+    out.push(...lines);
   }
   return out.join('\n');
 }

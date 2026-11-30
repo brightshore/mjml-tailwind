@@ -76,7 +76,7 @@ export function mapDeclarations(decls: Decl[], ctx: MapContext): MapResult {
     const attr = `${name}${ctx.suffix}`;
     const type = ctx.spec.allowedAttributes[attr];
     if (type === undefined) return false;
-    const clean = attributeValue(value);
+    const clean = value.trim();
     if (!validFor(type, clean)) return false;
     attrs.set(attr, clean);
     for (const p of from) used.add(p);
@@ -258,9 +258,9 @@ function round(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
 
-/** Attribute values are written in double quotes; keep any quotes inside them single. */
+/** A value for a double-quoted attribute: `"` escaped, so CSS such as `content: "don't"` survives. */
 export function attributeValue(value: string): string {
-  return value.replace(/"/g, "'").trim();
+  return value.trim().replace(/"/g, '&quot;');
 }
 
 /** MJML's own type checks (mjml-core/lib/types), so a generated value never fails validation. */

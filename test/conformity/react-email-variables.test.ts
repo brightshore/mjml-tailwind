@@ -337,6 +337,7 @@ describe('strip-empty-tailwind-vars', () => {
       {
         selector: '.print\\:border-solid',
         media: ['print'],
+        supports: [],
         declarations: [{ prop: 'border-style', value: 'solid', important: false }],
       },
     ]);

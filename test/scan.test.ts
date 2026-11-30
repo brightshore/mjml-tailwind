@@ -57,3 +57,16 @@ describe('scanner', () => {
     expect(at(7)).toEqual({ line: 4, column: 1 });
   });
 });
+
+describe('markers inside quoted attribute values', () => {
+  it('does not end the value at a quote inside a marker', () => {
+    const [tag] = scan(
+      '<mj-button href="{{ helper ">" }}" title=\'{{{ raw \'x\' }}}\' class="p-4">Go</mj-button>',
+    ).tags;
+    expect(tag?.attrs.map((a) => [a.name, a.value])).toEqual([
+      ['href', '{{ helper ">" }}'],
+      ['title', "{{{ raw 'x' }}}"],
+      ['class', 'p-4'],
+    ]);
+  });
+});

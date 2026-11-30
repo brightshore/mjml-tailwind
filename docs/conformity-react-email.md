@@ -7,7 +7,7 @@ For each of the 653 class lists in `test/conformity/classes.ts`, our lowered dec
 - React Email: `react-email@6.11.17`, default config (no `pixelBasedPreset`), all entries rendered in one `<Tailwind><Html><Head/><Body>`.
 - Tailwind: `tailwindcss@4.3.5` for both. React Email compiles with its own bundled copy of Tailwind's theme.css and utilities.css; we use the installed ones.
 - **base** rows compare our `base` declarations with the element's inline `style`.
-- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the declarations of the head `<style>` rules that target the classes React Email left on the element, matched by property. Media queries and selectors are shown but not compared: our `sm` breakpoint is MJML's 480px (React Email's is 40rem), our selectors are Tailwind's, and React Email sanitizes class names.
+- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the head `<style>` rules that target the classes React Email left on the element, group by group: one group per condition (`@media` and `@supports`) and selector. Class names in selectors become `&` (`&:hover`), since ours are Tailwind's and React Email sanitizes them. Breakpoints are compared by role: `min:sm` is our 480px and React Email's 40rem, and `mobile` is our `max-sm`/`mobile` context and React Email's `max-sm` query. A pseudo-class or condition on one side only shows up as its own group, and the row is unexpected.
 - Values are compared after trivial whitespace normalization, order-insensitively.
 
 | Verdict | Rows |
@@ -55,21 +55,23 @@ A **deliberate** row matches once these rules are applied; its reason names the 
 
 ## Per-class exceptions
 
-| Classes | Row | Why ours is right for email |
-| --- | --- | --- |
-| `@sm:underline` | base | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
-| `starting:opacity-0` | base | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
-| `@sm:hover:underline` | variant | A container query, which email clients do not support. We accept the class with a warning diagnostic and write nothing. |
-| `sm:@md:underline` | variant | A container query, which email clients do not support. We accept the class with a warning diagnostic and write nothing. |
-| `bg-linear-to-r` | base | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
-| `bg-linear-to-b` | base | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
-| `bg-radial` | base | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
-| `leading-7 text-xl` | base | Tailwind's text-* line height is `var(--tw-leading, …)`, which leading-* sets, so leading-7 wins whatever the order (28px). React Email resolves the variable without the element's other classes and gets text-xl's 1.4. |
-| `tabular-nums slashed-zero` | base | Tailwind's font-variant-numeric utilities compose through custom properties, so both apply. React Email resolves them per class and keeps only the last. |
-| `grayscale blur-sm` | base | Tailwind's filter utilities compose through custom properties, so both filters apply. React Email resolves them per class and keeps only the last. |
-| `container` | variant | The container's max-width follows the sm breakpoint, which is MJML's 480px here and 40rem in React Email. |
-| `[background:url(x.png)_no-repeat]` | base | React Email drops the space between `url(x.png)` and `no-repeat`; ours keeps the two values apart. |
-| `bg-[position:center_top]` | base | lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position. |
+Each exception accepts only the difference it names; any other difference is unexpected.
+
+| Classes | Row | Ours only | React Email only | Why ours is right for email |
+| --- | --- | --- | --- | --- |
+| `@sm:underline` | base | `(none)` | `text-decoration:underline` | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
+| `starting:opacity-0` | base | `(none)` | `opacity:0` | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
+| `@sm:hover:underline` | variant | `(none)` | `(hover:hover) &:hover: text-decoration:underline` | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
+| `sm:@md:underline` | variant | `(none)` | `min:sm &: text-decoration:underline` | Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
+| `bg-linear-to-r` | base | `(none)` | `background-image:linear-gradient(var(--tw-gradient-stops))` | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
+| `bg-linear-to-b` | base | `(none)` | `background-image:linear-gradient(var(--tw-gradient-stops))` | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
+| `bg-radial` | base | `(none)` | `background-image:radial-gradient(var(--tw-gradient-stops))` | With no from-/via-/to- class the gradient has no stops. We drop the declaration; React Email keeps `var(--tw-gradient-stops)`, which email clients discard along with the declaration. |
+| `leading-7 text-xl` | base | `line-height:28px` | `line-height:1.4` | Tailwind's text-* line height is `var(--tw-leading, …)`, which leading-* sets, so leading-7 wins whatever the order (28px). React Email resolves the variable without the element's other classes and gets text-xl's 1.4. |
+| `tabular-nums slashed-zero` | base | `font-variant-numeric:slashed-zero tabular-nums` | `font-variant-numeric:slashed-zero` | Tailwind's font-variant-numeric utilities compose through custom properties, so both apply. React Email resolves them per class and keeps only the last. |
+| `grayscale blur-sm` | base | `filter:blur(8px) grayscale()` | `filter:blur(8px)` | Tailwind's filter utilities compose through custom properties, so both filters apply. React Email resolves them per class and keeps only the last. |
+| `container` | variant | `min:sm &: max-width:480px` | `min:sm &: max-width:640px` | The container's max-width follows the sm breakpoint, which is MJML's 480px here and 40rem in React Email. |
+| `[background:url(x.png)_no-repeat]` | base | `background:url(x.png) no-repeat` | `background:url(x.png)no-repeat` | React Email drops the space between `url(x.png)` and `no-repeat`; ours keeps the two values apart. |
+| `bg-[position:center_top]` | base | `background-position:top` | `background-position:center top` | lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position. |
 
 ## Fixture classes not compared
 
@@ -102,38 +104,38 @@ React Email compiles nothing for these with its default config:
 
 | Class(es) | Context | Ours | React Email | Verdict | Reason / rule |
 | --- | --- | --- | --- | --- | --- |
-| `hover:underline` | head | `@media (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `sm:hover:bg-red-200` | head | `@media (min-width: 480px) and (hover: hover) { background-color: #ffcaca }` | `@media (min-width:40rem) and (hover:hover) { background-color: rgb(255,201,201) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `hover:underline` | head | `(hover:hover) &:hover { text-decoration: underline }` | `(hover:hover) &:hover { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `sm:hover:bg-red-200` | head | `(hover:hover) & min:sm &:hover { background-color: #ffcaca }` | `(hover:hover) & min:sm &:hover { background-color: rgb(255,201,201) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
 | `bg-red-500` | base | `background-color: #fb2c36` | `background-color: rgb(251,44,54)` | deliberate | rgb-to-hex |
-| `sm:bg-green-500` | head | `@media (min-width: 480px) { background-color: #00c758 }` | `@media (min-width:40rem) { background-color: rgb(0,201,80) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `dark:bg-black` | dark | `dark { background-color: #000000 }` | `@media (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `focus:underline` | head | `{ text-decoration: underline }` | `{ text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `first:underline` | head | `{ text-decoration: underline }` | `{ text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `hover:focus:underline` | head | `@media (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `group-hover:underline` | head | `@media (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `peer-hover:underline` | head | `@media (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `[&:hover,&:focus]:underline` | head | `{ text-decoration: underline }` | `{ text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `[&:hover,&:focus]:[&_p]:underline` | head | `{ text-decoration: underline }` | `{ text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `sm:dark:bg-[#000]` | head | `@media (min-width: 480px) and (prefers-color-scheme: dark) { background-color: #000000 }` | `@media (min-width:40rem) and (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:max-lg:bg-[#000]` | head | `@media (min-width: 480px) and (max-width: 63.9988rem) { background-color: #000000 }` | `@media (min-width:40rem) and (max-width:64rem) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:hover:bg-[#000]` | head | `@media (min-width: 480px) and (hover: hover) { background-color: #000000 }` | `@media (min-width:40rem) and (hover:hover) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:hover:bg-[#000]` | head | `@media (prefers-color-scheme: dark) and (hover: hover) { background-color: #000000 }` | `@media (prefers-color-scheme:dark) and (hover:hover) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:dark:hover:bg-[#000]` | head | `@media (min-width: 480px) and (prefers-color-scheme: dark) and (hover: hover) { background-color: #000000 }` | `@media (min-width:40rem) and (prefers-color-scheme:dark) and (hover:hover) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `md:group-hover:underline` | head | `@media (min-width: 48rem) and (hover: hover) { text-decoration: underline }` | `@media (min-width:48rem) and (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `sm:print:hidden` | head | `@media (min-width: 480px) and print { display: none }` | `@media print and (min-width:40rem) { display: none !important }` | deliberate | head-important |
-| `[@media_only_screen]:dark:bg-[#000]` | head | `@media only screen and (prefers-color-scheme: dark) { background-color: #000000 }` | `@media only screen and (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `not-sm:dark:bg-[#000]` | head | `@media (max-width: 479.98px) and (prefers-color-scheme: dark) { background-color: #000000 }` | `@media not (min-width:40rem) @media (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:not-print:hidden` | head | `@media (min-width: 480px) and not print { display: none }` | `@media (min-width:40rem) @media not print { display: none !important }` | deliberate | head-important |
-| `[@media_screen]:print:hidden` | head | `@media screen and print { display: none }` | `@media screen @media print { display: none !important }` | deliberate | head-important |
-| `[@media(min-width:1px)_or_(max-width:2px)]:dark:bg-[#000]` | head | `@media (min-width: 1px) or (max-width: 2px) and (prefers-color-scheme: dark) { background-color: #000000 }` | `@media (min-width:1px) or (max-width:2px) @media (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `[@media(min-width:1px),(max-width:2px)]:dark:bg-[#000]` | head | `@media (min-width: 1px), (max-width: 2px) and (prefers-color-scheme: dark) { background-color: #000000 }` | `@media (min-width:1px),(max-width:2px) @media (prefers-color-scheme:dark) { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:supports-[display:grid]:grid` | head | `@media (min-width: 480px) { display: grid }` | `@media (min-width:40rem) @supports (display:grid) { display: grid !important }` | deliberate | head-important |
+| `sm:bg-green-500` | head | `min:sm & { background-color: #00c758 }` | `min:sm & { background-color: rgb(0,201,80) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `dark:bg-black` | dark | `dark & { background-color: #000000 }` | `dark & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `focus:underline` | head | `always &:focus { text-decoration: underline }` | `always &:focus { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `first:underline` | head | `always &:first-child { text-decoration: underline }` | `always &:first-child { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `hover:focus:underline` | head | `(hover:hover) &:hover:focus { text-decoration: underline }` | `(hover:hover) &:hover:focus { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `group-hover:underline` | head | `(hover:hover) :is(:where(&):hover &) { text-decoration: underline }` | `(hover:hover) :is(:where(&):hover &) { text-decoration-line: underline !important; text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `peer-hover:underline` | head | `(hover:hover) :is(:where(&):hover~&) { text-decoration: underline }` | `(hover:hover) :is(:where(&):hover~&) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `[&:hover,&:focus]:underline` | head | `always &:hover { text-decoration: underline } always &:focus { text-decoration: underline }` | `always &:hover { text-decoration-line: underline !important; text-decoration-line: underline !important } always &:focus { text-decoration-line: underline !important; text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `[&:hover,&:focus]:[&_p]:underline` | head | `always :is(&:hover,&:focus) p { text-decoration: underline }` | `always :is(&:hover,&:focus) p { text-decoration-line: underline !important; text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `sm:dark:bg-[#000]` | head | `dark & min:sm & { background-color: #000000 }` | `dark & min:sm & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:max-lg:bg-[#000]` | head | `max:1024 & min:sm & { background-color: #000000 }` | `max:1024 & min:sm & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:hover:bg-[#000]` | head | `(hover:hover) & min:sm &:hover { background-color: #000000 }` | `(hover:hover) & min:sm &:hover { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:hover:bg-[#000]` | head | `(hover:hover) & dark &:hover { background-color: #000000 }` | `(hover:hover) & dark &:hover { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:dark:hover:bg-[#000]` | head | `(hover:hover) & dark & min:sm &:hover { background-color: #000000 }` | `(hover:hover) & dark & min:sm &:hover { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `md:group-hover:underline` | head | `(hover:hover) & min:768 :is(:where(&):hover &) { text-decoration: underline }` | `(hover:hover) & min:768 :is(:where(&):hover &) { text-decoration-line: underline !important; text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `sm:print:hidden` | head | `min:sm & print & { display: none }` | `min:sm & print & { display: none !important }` | deliberate | head-important |
+| `[@media_only_screen]:dark:bg-[#000]` | head | `dark & onlyscreen & { background-color: #000000 }` | `dark & onlyscreen & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `not-sm:dark:bg-[#000]` | head | `dark & mobile & { background-color: #000000 }` | `dark & mobile & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:not-print:hidden` | head | `min:sm & notprint & { display: none }` | `min:sm & notprint & { display: none !important }` | deliberate | head-important |
+| `[@media_screen]:print:hidden` | head | `print & screen & { display: none }` | `print & screen & { display: none !important }` | deliberate | head-important |
+| `[@media(min-width:1px)_or_(max-width:2px)]:dark:bg-[#000]` | head | `(min-width:1px)or(max-width:2px) & dark & { background-color: #000000 }` | `(min-width:1px)or(max-width:2px) & dark & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `[@media(min-width:1px),(max-width:2px)]:dark:bg-[#000]` | head | `(min-width:1px),(max-width:2px) & dark & { background-color: #000000 }` | `(min-width:1px),(max-width:2px) & dark & { background-color: rgb(0,0,0) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:supports-[display:grid]:grid` | head | `min:sm & supports (display:grid) & { display: grid }` | `min:sm & supports (display:grid) & { display: grid !important }` | deliberate | head-important |
 | `@sm:underline` | base | `(none)` | `text-decoration-line: underline` | deliberate | exception: Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
-| `@sm:hover:underline` | head | `(none)` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | exception: A container query, which email clients do not support. We accept the class with a warning diagnostic and write nothing. |
-| `sm:@md:underline` | head | `(none)` | `@media (min-width:40rem) { text-decoration-line: underline !important }` | deliberate | exception: A container query, which email clients do not support. We accept the class with a warning diagnostic and write nothing. |
+| `@sm:hover:underline` | head | `(none)` | `(hover:hover) &:hover { text-decoration-line: underline !important }` | deliberate | exception: Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
+| `sm:@md:underline` | head | `(none)` | `min:sm & { text-decoration-line: underline !important }` | deliberate | exception: Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
 | `starting:opacity-0` | base | `(none)` | `opacity: 0%` | deliberate | exception: Container queries and @starting-style are not supported by email clients. We accept the class with a warning diagnostic and write nothing. |
 | `bg-blue-600` | base | `background-color: #155dfc` | `background-color: rgb(21,93,252)` | deliberate | rgb-to-hex |
-| `md:p-4` | head | `@media (min-width: 48rem) { padding: 16px }` | `@media (min-width:48rem) { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
+| `md:p-4` | head | `min:768 & { padding: 16px }` | `min:768 & { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
 | `shadow-[#555]` | base | `(none)` | `(none)` | agree |  |
 | `shadow` | base | `box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)` | `box-shadow: 0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 1px 3px 0 rgb(0,0,0,0.1),0 1px 2px -1px rgb(0,0,0,0.1)` | deliberate | rgb-to-hex, shadow-zero-spread |
 | `shadow-md` | base | `box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)` | `box-shadow: 0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 4px 6px -1px rgb(0,0,0,0.1),0 2px 4px -2px rgb(0,0,0,0.1)` | deliberate | rgb-to-hex |
@@ -168,41 +170,41 @@ React Email compiles nothing for these with its default config:
 | `text-[50px]` | base | `font-size: 50px` | `font-size: 50px` | agree |  |
 | `mt-[100px]` | base | `margin-top: 100px` | `margin-top: 100px` | agree |  |
 | `leading-[1]` | base | `line-height: 1` | `line-height: 1` | agree |  |
-| `max-sm:px-5` | mobile | `mobile { padding-left: 20px; padding-right: 20px }` | `@media (max-width:40rem) { padding-right: 1.25rem !important; padding-left: 1.25rem !important }` | deliberate | rem-to-px, head-important |
-| `max-sm:bg-red-500` | mobile | `mobile { background-color: #fb2c36 }` | `@media (max-width:40rem) { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex, head-important |
+| `max-sm:px-5` | mobile | `mobile & { padding-left: 20px; padding-right: 20px }` | `mobile & { padding-right: 1.25rem !important; padding-left: 1.25rem !important }` | deliberate | rem-to-px, head-important |
+| `max-sm:bg-red-500` | mobile | `mobile & { background-color: #fb2c36 }` | `mobile & { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex, head-important |
 | `px-9` | base | `padding-left: 36px; padding-right: 36px` | `padding-right: 2.25rem; padding-left: 2.25rem` | deliberate | rem-to-px |
 | `bg-[url(https://example.com/image.png)]` | base | `background-image: url("https://example.com/image.png")` | `background-image: url(https://example.com/image.png)` | deliberate | url-quotes |
 | `bg-black` | base | `background-color: #000000` | `background-color: rgb(0,0,0)` | deliberate | rgb-to-hex |
 | `text-[16px]` | base | `font-size: 16px` | `font-size: 16px` | agree |  |
 | `w-12` | base | `width: 48px` | `width: 3rem` | deliberate | rem-to-px |
 | `bg-red-50` | base | `background-color: #fef2f2` | `background-color: rgb(254,242,242)` | deliberate | rgb-to-hex |
-| `sm:bg-red-50` | head | `@media (min-width: 480px) { background-color: #fef2f2 }` | `@media (min-width:40rem) { background-color: rgb(254,242,242) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:text-sm` | head | `@media (min-width: 480px) { font-size: 14px; line-height: 1.42857 }` | `@media (min-width:40rem) { font-size: 0.875rem !important; line-height: 1.4285714285714286 !important }` | deliberate | rem-to-px, number-precision, head-important |
-| `md:text-lg` | head | `@media (min-width: 48rem) { font-size: 18px; line-height: 1.55556 }` | `@media (min-width:48rem) { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision, head-important |
-| `group` | head | `@media (hover: hover) { text-decoration: underline } @media (min-width: 48rem) and (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important } @media (min-width:48rem) and (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `sm:bg-red-50` | head | `min:sm & { background-color: #fef2f2 }` | `min:sm & { background-color: rgb(254,242,242) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:text-sm` | head | `min:sm & { font-size: 14px; line-height: 1.42857 }` | `min:sm & { font-size: 0.875rem !important; line-height: 1.4285714285714286 !important }` | deliberate | rem-to-px, number-precision, head-important |
+| `md:text-lg` | head | `min:768 & { font-size: 18px; line-height: 1.55556 }` | `min:768 & { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision, head-important |
+| `group` | head | `(hover:hover) :is(:where(&):hover &) { text-decoration: underline } (hover:hover) & min:768 :is(:where(&):hover &) { text-decoration: underline }` | `(hover:hover) :is(:where(&):hover &) { text-decoration-line: underline !important; text-decoration-line: underline !important } (hover:hover) & min:768 :is(:where(&):hover &) { text-decoration-line: underline !important; text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
 | `bg-red-100` | base | `background-color: #ffe2e2` | `background-color: rgb(255,226,226)` | deliberate | rgb-to-hex |
-| `xl:bg-green-500` | head | `@media (min-width: 80rem) { background-color: #00c758 }` | `@media (min-width:80rem) { background-color: rgb(0,201,80) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `2xl:bg-blue-500` | head | `@media (min-width: 96rem) { background-color: #3080ff }` | `@media (min-width:96rem) { background-color: rgb(43,127,255) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `xl:bg-green-500` | head | `min:1280 & { background-color: #00c758 }` | `min:1280 & { background-color: rgb(0,201,80) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `2xl:bg-blue-500` | head | `min:1536 & { background-color: #3080ff }` | `min:1536 & { background-color: rgb(43,127,255) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
 | `max-h-[calc(50px+3rem)]` | base | `max-height: 98px` | `max-height: calc(50px + 3rem)` | deliberate | rem-to-px, calc-folding |
-| `lg:max-h-[calc(50px+5rem)]` | head | `@media (min-width: 64rem) { max-height: 130px }` | `@media (min-width:64rem) { max-height: calc(50px + 5rem) !important }` | deliberate | rem-to-px, calc-folding, head-important |
+| `lg:max-h-[calc(50px+5rem)]` | head | `min:1024 & { max-height: 130px }` | `min:1024 & { max-height: calc(50px + 5rem) !important }` | deliberate | rem-to-px, calc-folding, head-important |
 | `h-[200px]` | base | `height: 200px` | `height: 200px` | agree |  |
 | `bg-red-200` | base | `background-color: #ffcaca` | `background-color: rgb(255,201,201)` | deliberate | rgb-to-hex, srgb-gamut-mapping |
-| `sm:bg-red-300` | head | `@media (min-width: 480px) { background-color: #ffa3a3 }` | `@media (min-width:40rem) { background-color: rgb(255,162,162) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `md:bg-red-400` | head | `@media (min-width: 48rem) { background-color: #ff6568 }` | `@media (min-width:48rem) { background-color: rgb(255,100,103) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `lg:bg-red-500` | head | `@media (min-width: 64rem) { background-color: #fb2c36 }` | `@media (min-width:64rem) { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex, head-important |
-| `hover:bg-red-600` | head | `@media (hover: hover) { background-color: #e40014 }` | `@media (hover:hover) { background-color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `focus:bg-red-700` | head | `{ background-color: #bf000f }` | `{ background-color: rgb(193,0,7) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `sm:bg-red-300` | head | `min:sm & { background-color: #ffa3a3 }` | `min:sm & { background-color: rgb(255,162,162) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `md:bg-red-400` | head | `min:768 & { background-color: #ff6568 }` | `min:768 & { background-color: rgb(255,100,103) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `lg:bg-red-500` | head | `min:1024 & { background-color: #fb2c36 }` | `min:1024 & { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:bg-red-600` | head | `(hover:hover) &:hover { background-color: #e40014 }` | `(hover:hover) &:hover { background-color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `focus:bg-red-700` | head | `always &:focus { background-color: #bf000f }` | `always &:focus { background-color: rgb(193,0,7) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
 | `h-30` | base | `height: 120px` | `height: 7.5rem` | deliberate | rem-to-px |
 | `w-40` | base | `width: 160px` | `width: 10rem` | deliberate | rem-to-px |
-| `sm:h-10` | head | `@media (min-width: 480px) { height: 40px }` | `@media (min-width:40rem) { height: 2.5rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:w-10` | head | `@media (min-width: 480px) { width: 40px }` | `@media (min-width:40rem) { width: 2.5rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:h-10` | head | `min:sm & { height: 40px }` | `min:sm & { height: 2.5rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:w-10` | head | `min:sm & { width: 40px }` | `min:sm & { width: 2.5rem !important }` | deliberate | rem-to-px, head-important |
 | `w-full` | base | `width: 100%` | `width: 100%` | agree |  |
 | `w-50` | base | `width: 200px` | `width: 12.5rem` | deliberate | rem-to-px |
 | `bg-red-300` | base | `background-color: #ffa3a3` | `background-color: rgb(255,162,162)` | deliberate | rgb-to-hex, srgb-gamut-mapping |
 | `text-blue-700` | base | `color: #1447e6` | `color: rgb(20,71,230)` | deliberate | rgb-to-hex |
-| `max-sm:text-red-600` | mobile | `mobile { color: #e40014 }` | `@media (max-width:40rem) { color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `dark:bg-white` | dark | `dark { background-color: #ffffff }` | `@media (prefers-color-scheme:dark) { background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:text-gray-100` | dark | `dark { color: #f3f4f6 }` | `@media (prefers-color-scheme:dark) { color: rgb(243,244,246) !important }` | deliberate | rgb-to-hex, head-important |
+| `max-sm:text-red-600` | mobile | `mobile & { color: #e40014 }` | `mobile & { color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `dark:bg-white` | dark | `dark & { background-color: #ffffff }` | `dark & { background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:text-gray-100` | dark | `dark & { color: #f3f4f6 }` | `dark & { color: rgb(243,244,246) !important }` | deliberate | rgb-to-hex, head-important |
 | `font-sans` | base | `font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'` | `font-family: ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"` | deliberate | tailwind-theme-version |
 | `font-serif` | base | `font-family: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif` | `font-family: ui-serif,Georgia,Cambria,"Times New Roman",Times,serif` | deliberate | font-family-quotes |
 | `rounded-4xl` | base | `border-radius: 32px` | `border-radius: 2rem` | deliberate | rem-to-px |
@@ -228,26 +230,26 @@ React Email compiles nothing for these with its default config:
 | `max-w-5xl` | base | `max-width: 1024px` | `max-width: 64rem` | deliberate | rem-to-px |
 | `max-w-6xl` | base | `max-width: 1152px` | `max-width: 72rem` | deliberate | rem-to-px |
 | `max-w-7xl` | base | `max-width: 1280px` | `max-width: 80rem` | deliberate | rem-to-px |
-| `hover:text-sky-600` | head | `@media (hover: hover) { color: #0084cc }` | `@media (hover:hover) { color: rgb(0,132,209) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `md:hover:bg-gray-100` | head | `@media (min-width: 48rem) and (hover: hover) { background-color: #f3f4f6 }` | `@media (min-width:48rem) and (hover:hover) { background-color: rgb(243,244,246) !important }` | deliberate | rgb-to-hex, head-important |
-| `md:px-10` | head | `@media (min-width: 48rem) { padding-left: 40px; padding-right: 40px }` | `@media (min-width:48rem) { padding-right: 2.5rem !important; padding-left: 2.5rem !important }` | deliberate | rem-to-px, head-important |
-| `md:py-12` | head | `@media (min-width: 48rem) { padding-top: 48px; padding-bottom: 48px }` | `@media (min-width:48rem) { padding-bottom: 3rem !important; padding-top: 3rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:mx-auto` | head | `@media (min-width: 480px) { margin-left: auto; margin-right: auto }` | `@media (min-width:40rem) { margin-right: auto !important; margin-left: auto !important }` | deliberate | head-important |
-| `sm:max-w-lg` | head | `@media (min-width: 480px) { max-width: 512px }` | `@media (min-width:40rem) { max-width: 32rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:rounded-lg` | head | `@media (min-width: 480px) { border-radius: 8px }` | `@media (min-width:40rem) { border-radius: 0.5rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:focus:outline-none` | head | `@media (min-width: 480px) { outline-style: none }` | `@media (min-width:40rem) { outline-style: none !important }` | deliberate | head-important |
-| `sm:p-4` | head | `@media (min-width: 480px) { padding: 16px }` | `@media (min-width:40rem) { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
-| `max-sm:p-4` | mobile | `mobile { padding: 16px }` | `@media (max-width:40rem) { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
-| `lg:focus:underline` | head | `@media (min-width: 64rem) { text-decoration: underline }` | `@media (min-width:64rem) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `dark:text-white` | dark | `dark { color: #ffffff }` | `@media (prefers-color-scheme:dark) { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:text-sky-600` | head | `(hover:hover) &:hover { color: #0084cc }` | `(hover:hover) &:hover { color: rgb(0,132,209) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `md:hover:bg-gray-100` | head | `(hover:hover) & min:768 &:hover { background-color: #f3f4f6 }` | `(hover:hover) & min:768 &:hover { background-color: rgb(243,244,246) !important }` | deliberate | rgb-to-hex, head-important |
+| `md:px-10` | head | `min:768 & { padding-left: 40px; padding-right: 40px }` | `min:768 & { padding-right: 2.5rem !important; padding-left: 2.5rem !important }` | deliberate | rem-to-px, head-important |
+| `md:py-12` | head | `min:768 & { padding-top: 48px; padding-bottom: 48px }` | `min:768 & { padding-bottom: 3rem !important; padding-top: 3rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:mx-auto` | head | `min:sm & { margin-left: auto; margin-right: auto }` | `min:sm & { margin-right: auto !important; margin-left: auto !important }` | deliberate | head-important |
+| `sm:max-w-lg` | head | `min:sm & { max-width: 512px }` | `min:sm & { max-width: 32rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:rounded-lg` | head | `min:sm & { border-radius: 8px }` | `min:sm & { border-radius: 0.5rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:focus:outline-none` | head | `min:sm &:focus { outline-style: none }` | `min:sm &:focus { outline-style: none !important }` | deliberate | head-important |
+| `sm:p-4` | head | `min:sm & { padding: 16px }` | `min:sm & { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
+| `max-sm:p-4` | mobile | `mobile & { padding: 16px }` | `mobile & { padding: 1rem !important }` | deliberate | rem-to-px, head-important |
+| `lg:focus:underline` | head | `min:1024 &:focus { text-decoration: underline }` | `min:1024 &:focus { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `dark:text-white` | dark | `dark & { color: #ffffff }` | `dark & { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
 | `text-center` | base | `text-align: center` | `text-align: center` | agree |  |
-| `lg:w-1/2` | head | `@media (min-width: 64rem) { width: 50% }` | `@media (min-width:64rem) { width: 50% !important }` | deliberate | head-important |
+| `lg:w-1/2` | head | `min:1024 & { width: 50% }` | `min:1024 & { width: 50% !important }` | deliberate | head-important |
 | `bg-gray-900` | base | `background-color: #101828` | `background-color: rgb(16,24,40)` | deliberate | rgb-to-hex |
 | `text-red-300` | base | `color: #ffa3a3` | `color: rgb(255,162,162)` | deliberate | rgb-to-hex, srgb-gamut-mapping |
 | `text-lg` | base | `font-size: 18px; line-height: 1.55556` | `font-size: 1.125rem; line-height: 1.5555555555555556` | deliberate | rem-to-px, number-precision |
-| `md:block` | head | `@media (min-width: 48rem) { display: block }` | `@media (min-width:48rem) { display: block !important }` | deliberate | head-important |
-| `print:invert` | head | `@media print { filter: invert(100%) }` | `@media print { filter: invert(100%) !important }` | deliberate | head-important |
-| `print:border-solid` | head | `@media print { border-style: solid }` | `@media print { border-style: solid !important }` | deliberate | head-important |
+| `md:block` | head | `min:768 & { display: block }` | `min:768 & { display: block !important }` | deliberate | head-important |
+| `print:invert` | head | `print & { filter: invert(100%) }` | `print & { filter: invert(100%) !important }` | deliberate | head-important |
+| `print:border-solid` | head | `print & { border-style: solid }` | `print & { border-style: solid !important }` | deliberate | head-important |
 | `tabular-nums` | base | `font-variant-numeric: tabular-nums` | `font-variant-numeric: tabular-nums` | agree |  |
 | `rounded-full` | base | `border-radius: 9999px` | `border-radius: 9999px` | agree |  |
 | `rounded-e-full` | base | `border-top-right-radius: 9999px; border-bottom-right-radius: 9999px` | `border-start-end-radius: 9999px; border-end-end-radius: 9999px` | deliberate | logical-to-physical, shorthand-expansion |
@@ -340,9 +342,9 @@ React Email compiles nothing for these with its default config:
 | `[letter-spacing:.02em]` | base | `letter-spacing: 0.02em` | `letter-spacing: .02em` | deliberate | leading-zero |
 | `[word-break:break-word]` | base | `word-break: break-word` | `word-break: break-word` | agree |  |
 | `[display:none]` | base | `display: none` | `display: none` | agree |  |
-| `hover:[color:red]` | head | `@media (hover: hover) { color: #ff0000 }` | `@media (hover:hover) { color: red !important }` | deliberate | named-colors, head-important |
-| `dark:[color:#eee]` | dark | `dark { color: #eeeeee }` | `@media (prefers-color-scheme:dark) { color: rgb(238,238,238) !important }` | deliberate | rgb-to-hex, head-important |
-| `max-sm:[display:block]` | mobile | `mobile { display: block }` | `@media (max-width:40rem) { display: block !important }` | deliberate | head-important |
+| `hover:[color:red]` | head | `(hover:hover) &:hover { color: #ff0000 }` | `(hover:hover) &:hover { color: red !important }` | deliberate | named-colors, head-important |
+| `dark:[color:#eee]` | dark | `dark & { color: #eeeeee }` | `dark & { color: rgb(238,238,238) !important }` | deliberate | rgb-to-hex, head-important |
+| `max-sm:[display:block]` | mobile | `mobile & { display: block }` | `mobile & { display: block !important }` | deliberate | head-important |
 | `bg-red-500/50` | base | `background-color: rgba(251, 44, 54, 0.5)` | `background-color: rgb(251,44,54,0.5)` | deliberate | rgb-to-hex |
 | `bg-black/5` | base | `background-color: rgba(0, 0, 0, 0.05)` | `background-color: rgb(0,0,0,0.05)` | deliberate | rgb-to-hex |
 | `bg-black/50` | base | `background-color: rgba(0, 0, 0, 0.5)` | `background-color: rgb(0,0,0,0.5)` | deliberate | rgb-to-hex |
@@ -360,9 +362,9 @@ React Email compiles nothing for these with its default config:
 | `decoration-red-500/50` | base | `text-decoration-color: rgba(251, 44, 54, 0.5)` | `text-decoration-color: rgb(251,44,54,0.5)` | deliberate | rgb-to-hex |
 | `shadow-black/20` | base | `(none)` | `(none)` | agree |  |
 | `from-red-500/50` | base | `(none)` | `(none)` | agree |  |
-| `dark:bg-black/50` | dark | `dark { background-color: rgba(0, 0, 0, 0.5) }` | `@media (prefers-color-scheme:dark) { background-color: rgb(0,0,0,0.5) !important }` | deliberate | rgb-to-hex, head-important |
-| `hover:bg-blue-600/90` | head | `@media (hover: hover) { background-color: rgba(21, 93, 252, 0.9) }` | `@media (hover:hover) { background-color: rgb(21,93,252,0.9) !important }` | deliberate | rgb-to-hex, head-important |
-| `max-sm:text-black/60` | mobile | `mobile { color: rgba(0, 0, 0, 0.6) }` | `@media (max-width:40rem) { color: rgb(0,0,0,0.6) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:bg-black/50` | dark | `dark & { background-color: rgba(0, 0, 0, 0.5) }` | `dark & { background-color: rgb(0,0,0,0.5) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:bg-blue-600/90` | head | `(hover:hover) &:hover { background-color: rgba(21, 93, 252, 0.9); background-color: rgba(21, 93, 252, 0.9) }` | `(hover:hover) &:hover { background-color: rgb(21,93,252,0.9) !important }` | deliberate | rgb-to-hex, head-important |
+| `max-sm:text-black/60` | mobile | `mobile & { color: rgba(0, 0, 0, 0.6) }` | `mobile & { color: rgb(0,0,0,0.6) !important }` | deliberate | rgb-to-hex, head-important |
 | `p-4!` | base | `padding: 16px !important` | `padding: 1rem !important` | deliberate | rem-to-px |
 | `!p-4` | base | `padding: 16px !important` | `padding: 1rem !important` | deliberate | rem-to-px |
 | `bg-red-500!` | base | `background-color: #fb2c36 !important` | `background-color: rgb(251,44,54) !important` | deliberate | rgb-to-hex |
@@ -375,65 +377,65 @@ React Email compiles nothing for these with its default config:
 | `!text-sm` | base | `font-size: 14px !important; line-height: 1.42857 !important` | `font-size: 0.875rem !important; line-height: 1.4285714285714286 !important` | deliberate | rem-to-px, number-precision |
 | `bg-red-500/50!` | base | `background-color: rgba(251, 44, 54, 0.5) !important` | `background-color: rgb(251,44,54,0.5) !important` | deliberate | rgb-to-hex |
 | `[mso-hide:all]!` | base | `mso-hide: all !important` | `mso-hide: all !important` | agree |  |
-| `hover:bg-red-500!` | head | `@media (hover: hover) { background-color: #fb2c36 !important }` | `@media (hover:hover) { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex |
-| `hover:!bg-red-500` | head | `@media (hover: hover) { background-color: #fb2c36 !important }` | `@media (hover:hover) { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex |
-| `dark:text-white!` | dark | `dark { color: #ffffff !important }` | `@media (prefers-color-scheme:dark) { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex |
-| `dark:!text-white` | dark | `dark { color: #ffffff !important }` | `@media (prefers-color-scheme:dark) { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex |
-| `max-sm:px-4!` | mobile | `mobile { padding-left: 16px !important; padding-right: 16px !important }` | `@media (max-width:40rem) { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px |
-| `max-sm:!px-4` | mobile | `mobile { padding-left: 16px !important; padding-right: 16px !important }` | `@media (max-width:40rem) { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px |
-| `sm:text-lg!` | head | `@media (min-width: 480px) { font-size: 18px !important; line-height: 1.55556 !important }` | `@media (min-width:40rem) { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision |
-| `dark:bg-gray-900` | dark | `dark { background-color: #101828 }` | `@media (prefers-color-scheme:dark) { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:bg-[#111]` | dark | `dark { background-color: #111111 }` | `@media (prefers-color-scheme:dark) { background-color: rgb(17,17,17) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:text-gray-300` | dark | `dark { color: #d1d5dc }` | `@media (prefers-color-scheme:dark) { color: rgb(209,213,220) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:border-gray-700` | dark | `dark { border-color: #364153 }` | `@media (prefers-color-scheme:dark) { border-color: rgb(54,65,83) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:text-[15px]` | dark | `dark { font-size: 15px }` | `@media (prefers-color-scheme:dark) { font-size: 15px !important }` | deliberate | head-important |
-| `dark:shadow-none` | dark | `dark { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0) }` | `@media (prefers-color-scheme:dark) { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 0 rgb(0,0,0,0) !important }` | deliberate | tw-initial-values, rgb-to-hex, head-important |
-| `dark:underline` | dark | `dark { text-decoration: underline }` | `@media (prefers-color-scheme:dark) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `dark:hidden` | dark | `dark { display: none }` | `@media (prefers-color-scheme:dark) { display: none !important }` | deliberate | head-important |
-| `dark:block` | dark | `dark { display: block }` | `@media (prefers-color-scheme:dark) { display: block !important }` | deliberate | head-important |
-| `hover:bg-blue-700` | head | `@media (hover: hover) { background-color: #1447e6 }` | `@media (hover:hover) { background-color: rgb(20,71,230) !important }` | deliberate | rgb-to-hex, head-important |
-| `hover:text-white` | head | `@media (hover: hover) { color: #ffffff }` | `@media (hover:hover) { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
-| `hover:opacity-80` | head | `@media (hover: hover) { opacity: 0.8 }` | `@media (hover:hover) { opacity: 80% !important }` | deliberate | head-important, opacity-number |
-| `hover:border-gray-400` | head | `@media (hover: hover) { border-color: #99a1af }` | `@media (hover:hover) { border-color: rgb(153,161,175) !important }` | deliberate | rgb-to-hex, head-important |
-| `hover:no-underline` | head | `@media (hover: hover) { text-decoration: none }` | `@media (hover:hover) { text-decoration-line: none !important }` | deliberate | text-decoration-shorthand, head-important |
-| `hover:shadow-lg` | head | `@media (hover: hover) { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1) }` | `@media (hover:hover) { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1)) !important }` | deliberate | tw-initial-values, head-important |
-| `hover:shadow-md` | head | `@media (hover: hover) { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1) }` | `@media (hover:hover) { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1)) !important }` | deliberate | tw-initial-values, head-important |
-| `hover:ring-2` | head | `@media (hover: hover) { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 0 2px, 0 0 rgba(0, 0, 0, 0) }` | `@media (hover:hover) { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor),var(--tw-shadow) !important }` | deliberate | tw-initial-values, calc-folding, head-important, shadow-currentcolor |
-| `focus:outline-none` | head | `{ outline-style: none }` | `{ outline-style: none !important }` | deliberate | head-important |
-| `focus:ring-2` | head | `{ box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 0 2px, 0 0 rgba(0, 0, 0, 0) }` | `{ box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor),var(--tw-shadow) !important }` | deliberate | tw-initial-values, calc-folding, head-important, shadow-currentcolor |
+| `hover:bg-red-500!` | head | `(hover:hover) &:hover { background-color: #fb2c36 !important }` | `(hover:hover) &:hover { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex |
+| `hover:!bg-red-500` | head | `(hover:hover) &:hover { background-color: #fb2c36 !important }` | `(hover:hover) &:hover { background-color: rgb(251,44,54) !important }` | deliberate | rgb-to-hex |
+| `dark:text-white!` | dark | `dark & { color: #ffffff !important }` | `dark & { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex |
+| `dark:!text-white` | dark | `dark & { color: #ffffff !important }` | `dark & { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex |
+| `max-sm:px-4!` | mobile | `mobile & { padding-left: 16px !important; padding-right: 16px !important }` | `mobile & { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px |
+| `max-sm:!px-4` | mobile | `mobile & { padding-left: 16px !important; padding-right: 16px !important }` | `mobile & { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px |
+| `sm:text-lg!` | head | `min:sm & { font-size: 18px !important; line-height: 1.55556 !important }` | `min:sm & { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision |
+| `dark:bg-gray-900` | dark | `dark & { background-color: #101828 }` | `dark & { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:bg-[#111]` | dark | `dark & { background-color: #111111 }` | `dark & { background-color: rgb(17,17,17) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:text-gray-300` | dark | `dark & { color: #d1d5dc }` | `dark & { color: rgb(209,213,220) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:border-gray-700` | dark | `dark & { border-color: #364153 }` | `dark & { border-color: rgb(54,65,83) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:text-[15px]` | dark | `dark & { font-size: 15px }` | `dark & { font-size: 15px !important }` | deliberate | head-important |
+| `dark:shadow-none` | dark | `dark & { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0) }` | `dark & { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 0 rgb(0,0,0,0) !important }` | deliberate | tw-initial-values, rgb-to-hex, head-important |
+| `dark:underline` | dark | `dark & { text-decoration: underline }` | `dark & { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `dark:hidden` | dark | `dark & { display: none }` | `dark & { display: none !important }` | deliberate | head-important |
+| `dark:block` | dark | `dark & { display: block }` | `dark & { display: block !important }` | deliberate | head-important |
+| `hover:bg-blue-700` | head | `(hover:hover) &:hover { background-color: #1447e6 }` | `(hover:hover) &:hover { background-color: rgb(20,71,230) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:text-white` | head | `(hover:hover) &:hover { color: #ffffff }` | `(hover:hover) &:hover { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:opacity-80` | head | `(hover:hover) &:hover { opacity: 0.8 }` | `(hover:hover) &:hover { opacity: 80% !important }` | deliberate | head-important, opacity-number |
+| `hover:border-gray-400` | head | `(hover:hover) &:hover { border-color: #99a1af }` | `(hover:hover) &:hover { border-color: rgb(153,161,175) !important }` | deliberate | rgb-to-hex, head-important |
+| `hover:no-underline` | head | `(hover:hover) &:hover { text-decoration: none }` | `(hover:hover) &:hover { text-decoration-line: none !important }` | deliberate | text-decoration-shorthand, head-important |
+| `hover:shadow-lg` | head | `(hover:hover) &:hover { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1) }` | `(hover:hover) &:hover { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1)) !important }` | deliberate | tw-initial-values, head-important |
+| `hover:shadow-md` | head | `(hover:hover) &:hover { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1) }` | `(hover:hover) &:hover { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1)) !important }` | deliberate | tw-initial-values, head-important |
+| `hover:ring-2` | head | `(hover:hover) &:hover { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 0 2px, 0 0 rgba(0, 0, 0, 0) }` | `(hover:hover) &:hover { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor),var(--tw-shadow) !important }` | deliberate | tw-initial-values, calc-folding, head-important, shadow-currentcolor |
+| `focus:outline-none` | head | `always &:focus { outline-style: none }` | `always &:focus { outline-style: none !important }` | deliberate | head-important |
+| `focus:ring-2` | head | `always &:focus { box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 0 2px, 0 0 rgba(0, 0, 0, 0) }` | `always &:focus { box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor),var(--tw-shadow) !important }` | deliberate | tw-initial-values, calc-folding, head-important, shadow-currentcolor |
 | `focus:ring-blue-500` | base | `(none)` | `(none)` | agree |  |
-| `focus:border-blue-500` | head | `{ border-color: #3080ff }` | `{ border-color: rgb(43,127,255) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
-| `focus:bg-white` | head | `{ background-color: #ffffff }` | `{ background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
-| `sm:text-lg` | head | `@media (min-width: 480px) { font-size: 18px; line-height: 1.55556 }` | `@media (min-width:40rem) { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision, head-important |
-| `sm:p-6` | head | `@media (min-width: 480px) { padding: 24px }` | `@media (min-width:40rem) { padding: 1.5rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:px-8` | head | `@media (min-width: 480px) { padding-left: 32px; padding-right: 32px }` | `@media (min-width:40rem) { padding-right: 2rem !important; padding-left: 2rem !important }` | deliberate | rem-to-px, head-important |
-| `sm:w-1/2` | head | `@media (min-width: 480px) { width: 50% }` | `@media (min-width:40rem) { width: 50% !important }` | deliberate | head-important |
-| `sm:hidden` | head | `@media (min-width: 480px) { display: none }` | `@media (min-width:40rem) { display: none !important }` | deliberate | head-important |
-| `sm:block` | head | `@media (min-width: 480px) { display: block }` | `@media (min-width:40rem) { display: block !important }` | deliberate | head-important |
-| `sm:flex` | head | `@media (min-width: 480px) { display: flex }` | `@media (min-width:40rem) { display: flex !important }` | deliberate | head-important |
-| `sm:text-left` | head | `@media (min-width: 480px) { text-align: left }` | `@media (min-width:40rem) { text-align: left !important }` | deliberate | head-important |
-| `sm:leading-7` | head | `@media (min-width: 480px) { line-height: 28px }` | `@media (min-width:40rem) { line-height: 1.75rem !important }` | deliberate | rem-to-px, head-important |
-| `md:text-2xl` | head | `@media (min-width: 48rem) { font-size: 24px; line-height: 1.33333 }` | `@media (min-width:48rem) { font-size: 1.5rem !important; line-height: 1.3333333333333333 !important }` | deliberate | rem-to-px, number-precision, head-important |
-| `md:flex` | head | `@media (min-width: 48rem) { display: flex }` | `@media (min-width:48rem) { display: flex !important }` | deliberate | head-important |
-| `md:w-[600px]` | head | `@media (min-width: 48rem) { width: 600px }` | `@media (min-width:48rem) { width: 600px !important }` | deliberate | head-important |
-| `md:px-[24px]` | head | `@media (min-width: 48rem) { padding-left: 24px; padding-right: 24px }` | `@media (min-width:48rem) { padding-right: 24px !important; padding-left: 24px !important }` | deliberate | head-important |
-| `md:rounded-xl` | head | `@media (min-width: 48rem) { border-radius: 12px }` | `@media (min-width:48rem) { border-radius: 0.75rem !important }` | deliberate | rem-to-px, head-important |
-| `max-sm:hidden` | mobile | `mobile { display: none }` | `@media (max-width:40rem) { display: none !important }` | deliberate | head-important |
-| `max-sm:block` | mobile | `mobile { display: block }` | `@media (max-width:40rem) { display: block !important }` | deliberate | head-important |
-| `max-sm:w-full` | mobile | `mobile { width: 100% }` | `@media (max-width:40rem) { width: 100% !important }` | deliberate | head-important |
-| `max-sm:px-4` | mobile | `mobile { padding-left: 16px; padding-right: 16px }` | `@media (max-width:40rem) { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px, head-important |
-| `max-sm:py-2` | mobile | `mobile { padding-top: 8px; padding-bottom: 8px }` | `@media (max-width:40rem) { padding-bottom: 0.5rem !important; padding-top: 0.5rem !important }` | deliberate | rem-to-px, head-important |
-| `max-sm:text-[14px]` | mobile | `mobile { font-size: 14px }` | `@media (max-width:40rem) { font-size: 14px !important }` | deliberate | head-important |
-| `max-sm:text-center` | mobile | `mobile { text-align: center }` | `@media (max-width:40rem) { text-align: center !important }` | deliberate | head-important |
-| `max-sm:leading-[20px]` | mobile | `mobile { line-height: 20px }` | `@media (max-width:40rem) { line-height: 20px !important }` | deliberate | head-important |
-| `max-sm:rounded-none` | mobile | `mobile { border-radius: 0 }` | `@media (max-width:40rem) { border-radius: 0 !important }` | deliberate | head-important |
-| `max-sm:bg-white` | mobile | `mobile { background-color: #ffffff }` | `@media (max-width:40rem) { background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
-| `max-sm:border-0` | mobile | `mobile { border-style: solid; border-width: 0 }` | `@media (max-width:40rem) { border-style: var(--tw-border-style) !important; border-width: 0px !important }` | deliberate | tw-initial-values, head-important, zero-length-unit |
-| `dark:hover:bg-gray-800` | head | `@media (prefers-color-scheme: dark) and (hover: hover) { background-color: #1e2939 }` | `@media (prefers-color-scheme:dark) and (hover:hover) { background-color: rgb(30,41,57) !important }` | deliberate | rgb-to-hex, head-important |
-| `dark:hover:text-white` | head | `@media (prefers-color-scheme: dark) and (hover: hover) { color: #ffffff }` | `@media (prefers-color-scheme:dark) and (hover:hover) { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
-| `md:dark:bg-gray-900` | head | `@media (min-width: 48rem) and (prefers-color-scheme: dark) { background-color: #101828 }` | `@media (min-width:48rem) and (prefers-color-scheme:dark) { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
-| `focus:hover:underline` | head | `@media (hover: hover) { text-decoration: underline }` | `@media (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
-| `sm:hover:underline` | head | `@media (min-width: 480px) and (hover: hover) { text-decoration: underline }` | `@media (min-width:40rem) and (hover:hover) { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `focus:border-blue-500` | head | `always &:focus { border-color: #3080ff }` | `always &:focus { border-color: rgb(43,127,255) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `focus:bg-white` | head | `always &:focus { background-color: #ffffff }` | `always &:focus { background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `sm:text-lg` | head | `min:sm & { font-size: 18px; line-height: 1.55556 }` | `min:sm & { font-size: 1.125rem !important; line-height: 1.5555555555555556 !important }` | deliberate | rem-to-px, number-precision, head-important |
+| `sm:p-6` | head | `min:sm & { padding: 24px }` | `min:sm & { padding: 1.5rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:px-8` | head | `min:sm & { padding-left: 32px; padding-right: 32px }` | `min:sm & { padding-right: 2rem !important; padding-left: 2rem !important }` | deliberate | rem-to-px, head-important |
+| `sm:w-1/2` | head | `min:sm & { width: 50% }` | `min:sm & { width: 50% !important }` | deliberate | head-important |
+| `sm:hidden` | head | `min:sm & { display: none }` | `min:sm & { display: none !important }` | deliberate | head-important |
+| `sm:block` | head | `min:sm & { display: block }` | `min:sm & { display: block !important }` | deliberate | head-important |
+| `sm:flex` | head | `min:sm & { display: flex }` | `min:sm & { display: flex !important }` | deliberate | head-important |
+| `sm:text-left` | head | `min:sm & { text-align: left }` | `min:sm & { text-align: left !important }` | deliberate | head-important |
+| `sm:leading-7` | head | `min:sm & { line-height: 28px }` | `min:sm & { line-height: 1.75rem !important }` | deliberate | rem-to-px, head-important |
+| `md:text-2xl` | head | `min:768 & { font-size: 24px; line-height: 1.33333 }` | `min:768 & { font-size: 1.5rem !important; line-height: 1.3333333333333333 !important }` | deliberate | rem-to-px, number-precision, head-important |
+| `md:flex` | head | `min:768 & { display: flex }` | `min:768 & { display: flex !important }` | deliberate | head-important |
+| `md:w-[600px]` | head | `min:768 & { width: 600px }` | `min:768 & { width: 600px !important }` | deliberate | head-important |
+| `md:px-[24px]` | head | `min:768 & { padding-left: 24px; padding-right: 24px }` | `min:768 & { padding-right: 24px !important; padding-left: 24px !important }` | deliberate | head-important |
+| `md:rounded-xl` | head | `min:768 & { border-radius: 12px }` | `min:768 & { border-radius: 0.75rem !important }` | deliberate | rem-to-px, head-important |
+| `max-sm:hidden` | mobile | `mobile & { display: none }` | `mobile & { display: none !important }` | deliberate | head-important |
+| `max-sm:block` | mobile | `mobile & { display: block }` | `mobile & { display: block !important }` | deliberate | head-important |
+| `max-sm:w-full` | mobile | `mobile & { width: 100% }` | `mobile & { width: 100% !important }` | deliberate | head-important |
+| `max-sm:px-4` | mobile | `mobile & { padding-left: 16px; padding-right: 16px }` | `mobile & { padding-right: 1rem !important; padding-left: 1rem !important }` | deliberate | rem-to-px, head-important |
+| `max-sm:py-2` | mobile | `mobile & { padding-top: 8px; padding-bottom: 8px }` | `mobile & { padding-bottom: 0.5rem !important; padding-top: 0.5rem !important }` | deliberate | rem-to-px, head-important |
+| `max-sm:text-[14px]` | mobile | `mobile & { font-size: 14px }` | `mobile & { font-size: 14px !important }` | deliberate | head-important |
+| `max-sm:text-center` | mobile | `mobile & { text-align: center }` | `mobile & { text-align: center !important }` | deliberate | head-important |
+| `max-sm:leading-[20px]` | mobile | `mobile & { line-height: 20px }` | `mobile & { line-height: 20px !important }` | deliberate | head-important |
+| `max-sm:rounded-none` | mobile | `mobile & { border-radius: 0 }` | `mobile & { border-radius: 0 !important }` | deliberate | head-important |
+| `max-sm:bg-white` | mobile | `mobile & { background-color: #ffffff }` | `mobile & { background-color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `max-sm:border-0` | mobile | `mobile & { border-style: solid; border-width: 0 }` | `mobile & { border-style: var(--tw-border-style) !important; border-width: 0px !important }` | deliberate | tw-initial-values, head-important, zero-length-unit |
+| `dark:hover:bg-gray-800` | head | `(hover:hover) & dark &:hover { background-color: #1e2939 }` | `(hover:hover) & dark &:hover { background-color: rgb(30,41,57) !important }` | deliberate | rgb-to-hex, head-important |
+| `dark:hover:text-white` | head | `(hover:hover) & dark &:hover { color: #ffffff }` | `(hover:hover) & dark &:hover { color: rgb(255,255,255) !important }` | deliberate | rgb-to-hex, head-important |
+| `md:dark:bg-gray-900` | head | `dark & min:768 & { background-color: #101828 }` | `dark & min:768 & { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
+| `focus:hover:underline` | head | `(hover:hover) &:focus:hover { text-decoration: underline }` | `(hover:hover) &:focus:hover { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
+| `sm:hover:underline` | head | `(hover:hover) & min:sm &:hover { text-decoration: underline }` | `(hover:hover) & min:sm &:hover { text-decoration-line: underline !important }` | deliberate | text-decoration-shorthand, head-important |
 | `text-xs` | base | `font-size: 12px; line-height: 1.33333` | `font-size: 0.75rem; line-height: 1.3333333333333333` | deliberate | rem-to-px, number-precision |
 | `text-base` | base | `font-size: 16px; line-height: 1.5` | `font-size: 1rem; line-height: 1.5` | deliberate | rem-to-px |
 | `text-xl` | base | `font-size: 20px; line-height: 1.4` | `font-size: 1.25rem; line-height: 1.4` | deliberate | rem-to-px |
@@ -708,10 +710,10 @@ React Email compiles nothing for these with its default config:
 | `text-balance` | base | `text-wrap: balance` | `text-wrap: balance` | agree |  |
 | `hyphens-auto` | base | `-webkit-hyphens: auto; hyphens: auto` | `-webkit-hyphens: auto; hyphens: auto` | agree |  |
 | `indent-4` | base | `text-indent: 16px` | `text-indent: 1rem` | deliberate | rem-to-px |
-| `space-y-4` | head | `{ margin-top: 0; margin-bottom: 16px }` | `{ margin-block-start: calc(1rem*0) !important; margin-block-end: calc(1rem*calc(1 - 0)) !important }` | deliberate | rem-to-px, calc-folding, head-important, zero-length-unit |
-| `divide-y` | head | `{ border-top-style: solid; border-top-width: 0; border-bottom-style: solid; border-bottom-width: 1px }` | `{ border-bottom-style: var(--tw-border-style) !important; border-top-style: var(--tw-border-style) !important; border-top-width: 0px !important; border-bottom-width: calc(1px*calc(1 - 0)) !important }` | deliberate | tw-initial-values, calc-folding, head-important, zero-length-unit |
+| `space-y-4` | head | `always :where(&>:not(:last-child)) { margin-top: 0; margin-bottom: 16px }` | `always :where(&>:not(:last-child)) { margin-block-start: calc(1rem*0) !important; margin-block-end: calc(1rem*calc(1 - 0)) !important }` | deliberate | rem-to-px, calc-folding, head-important, zero-length-unit |
+| `divide-y` | head | `always :where(&>:not(:last-child)) { border-top-style: solid; border-top-width: 0; border-bottom-style: solid; border-bottom-width: 1px }` | `always :where(&>:not(:last-child)) { border-bottom-style: var(--tw-border-style) !important; border-top-style: var(--tw-border-style) !important; border-top-width: 0px !important; border-bottom-width: calc(1px*calc(1 - 0)) !important }` | deliberate | tw-initial-values, calc-folding, head-important, zero-length-unit |
 | `container` | base | `width: 100%` | `width: 100%` | agree |  |
-| `container` | head | `@media (min-width: 480px) { max-width: 480px } @media (min-width: 48rem) { max-width: 768px } @media (min-width: 64rem) { max-width: 1024px } @media (min-width: 80rem) { max-width: 1280px } @media (min-width: 96rem) { max-width: 1536px }` | `@media (min-width:40rem) { max-width: 40rem !important } @media (min-width:48rem) { max-width: 48rem !important } @media (min-width:64rem) { max-width: 64rem !important } @media (min-width:80rem) { max-width: 80rem !important } @media (min-width:96rem) { max-width: 96rem !important }` | deliberate | rem-to-px, head-important, shorthand-expansion |
+| `container` | head | `min:sm & { max-width: 480px } min:768 & { max-width: 768px } min:1024 & { max-width: 1024px } min:1280 & { max-width: 1280px } min:1536 & { max-width: 1536px }` | `min:sm & { max-width: 40rem !important } min:768 & { max-width: 48rem !important } min:1024 & { max-width: 64rem !important } min:1280 & { max-width: 80rem !important } min:1536 & { max-width: 96rem !important }` | deliberate | exception: The container's max-width follows the sm breakpoint, which is MJML's 480px here and 40rem in React Email. |
 | `shadow-md shadow-red-500` | base | `box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 4px 6px -1px #fb2c36, 0 2px 4px -2px #fb2c36` | `box-shadow: 0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 4px 6px -1px rgb(251,44,54,100%),0 2px 4px -2px rgb(251,44,54,100%)` | deliberate | rgb-to-hex |
 | `shadow shadow-[#555]` | base | `box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 1px 3px #555555, 0 1px 2px -1px #555555` | `box-shadow: 0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 1px 3px 0 rgb(85,85,85,100%),0 1px 2px -1px rgb(85,85,85,100%)` | deliberate | rgb-to-hex, shadow-zero-spread |
 | `shadow-lg shadow-black/20` | base | `box-shadow: 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 0 rgba(0, 0, 0, 0), 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -4px rgba(0, 0, 0, 0.2)` | `box-shadow: 0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 0 rgb(0,0,0,0),0 10px 15px -3px color-mix(in oklab,rgb(0,0,0,0.2) 100%,transparent),0 4px 6px -4px color-mix(in oklab,rgb(0,0,0,0.2) 100%,transparent)` | deliberate | color-mix-identity, rgb-to-hex |
@@ -753,10 +755,10 @@ React Email compiles nothing for these with its default config:
 | `tabular-nums slashed-zero` | base | `font-variant-numeric: slashed-zero tabular-nums` | `font-variant-numeric: slashed-zero` | deliberate | exception: Tailwind's font-variant-numeric utilities compose through custom properties, so both apply. React Email resolves them per class and keeps only the last. |
 | `grayscale blur-sm` | base | `filter: blur(8px) grayscale(100%)` | `filter: blur(8px)` | deliberate | exception: Tailwind's filter utilities compose through custom properties, so both filters apply. React Email resolves them per class and keeps only the last. |
 | `p-4 sm:p-6` | base | `padding: 16px` | `padding: 1rem` | deliberate | rem-to-px |
-| `p-4 sm:p-6` | head | `@media (min-width: 480px) { padding: 24px }` | `@media (min-width:40rem) { padding: 1.5rem !important }` | deliberate | rem-to-px, head-important |
+| `p-4 sm:p-6` | head | `min:sm & { padding: 24px }` | `min:sm & { padding: 1.5rem !important }` | deliberate | rem-to-px, head-important |
 | `bg-white dark:bg-gray-900` | base | `background-color: #ffffff` | `background-color: rgb(255,255,255)` | deliberate | rgb-to-hex |
-| `bg-white dark:bg-gray-900` | dark | `dark { background-color: #101828 }` | `@media (prefers-color-scheme:dark) { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
+| `bg-white dark:bg-gray-900` | dark | `dark & { background-color: #101828 }` | `dark & { background-color: rgb(16,24,40) !important }` | deliberate | rgb-to-hex, head-important |
 | `text-black max-sm:text-red-600` | base | `color: #000000` | `color: rgb(0,0,0)` | deliberate | rgb-to-hex |
-| `text-black max-sm:text-red-600` | mobile | `mobile { color: #e40014 }` | `@media (max-width:40rem) { color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `text-black max-sm:text-red-600` | mobile | `mobile & { color: #e40014 }` | `mobile & { color: rgb(231,0,11) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
 | `bg-red-200 hover:bg-red-600 focus:bg-red-700` | base | `background-color: #ffcaca` | `background-color: rgb(255,201,201)` | deliberate | rgb-to-hex, srgb-gamut-mapping |
-| `bg-red-200 hover:bg-red-600 focus:bg-red-700` | head | `@media (hover: hover) { background-color: #e40014 } { background-color: #bf000f }` | `@media (hover:hover) { background-color: rgb(231,0,11) !important } { background-color: rgb(193,0,7) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |
+| `bg-red-200 hover:bg-red-600 focus:bg-red-700` | head | `(hover:hover) &:hover { background-color: #e40014 } always &:focus { background-color: #bf000f }` | `(hover:hover) &:hover { background-color: rgb(231,0,11) !important } always &:focus { background-color: rgb(193,0,7) !important }` | deliberate | rgb-to-hex, srgb-gamut-mapping, head-important |

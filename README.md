@@ -78,6 +78,7 @@ Each diagnostic has `severity`, `code`, `message`, `tag`, `line`, `column` and, 
 | `unsupported-on-tag` | error | The tag has nothing to style (`mj-title`, `mj-class`...), or the style has no attribute there and the tag can't take a head rule (`mj-raw`). |
 | `head-style-fallback` | info | A style went into a head `<mj-style>` rule rather than an attribute. See below. |
 | `class-overrides-attribute` | warning | A class set an attribute the author also wrote. The class wins. |
+| `unfolded-calc` | warning | The class leaves a `calc()` that can't be folded to one length; clients without `calc()` support drop the declaration. |
 | `invalid-source` | error | No `<mjml>` root to add head styles to. |
 
 ## How classes become attributes
@@ -99,6 +100,8 @@ Each `mj-*` tag's classes become the attributes in that component's own MJML `al
 | `border-*` | `mj-divider` | `border-width`, `border-style`, `border-color` |
 | `leading-*` | | `line-height`. A unitless value becomes a percentage (`1.5` → `150%`). |
 | `text-*`, `font-*`, `tracking-*`, `uppercase`, `underline`, `w-*`, `h-*`, `align-*` | | `color`, `font-size`, `font-family`, `font-weight`, `font-style`, `letter-spacing`, `text-transform`, `text-decoration`, `width`, `height`, `vertical-align` |
+
+A `calc()` whose terms can't be folded into one length, such as `w-[calc(100%_-_1rem)]` (a percentage and a length), is kept as written, as React Email keeps it, and goes where the property would go. Outlook and some other clients ignore `calc()`, so the declaration is dropped there; the class gets an `unfolded-calc` warning naming it.
 
 Every value is checked against the attribute's MJML type before it is written, so the output always passes `validationLevel: 'strict'`. A value that doesn't fit falls back to a head rule.
 

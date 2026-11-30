@@ -101,7 +101,12 @@ export async function createMjmlTailwind(options: MjmlTailwindOptions = {}): Pro
         dark: el.dark,
         autoDark: el.autoDark,
         mobile: el.mobile,
-        head: el.head.map((h) => ({ selector: h.rule.selector, media: h.rule.media, declarations: h.decls })),
+        head: el.head.map((h) => ({
+          selector: h.rule.selector,
+          media: h.rule.media,
+          supports: h.rule.supports,
+          declarations: h.decls,
+        })),
         unknown: unknown[0] ?? [],
       };
     },

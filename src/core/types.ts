@@ -86,6 +86,7 @@ export type DiagnosticCode =
   | 'unsupported-on-tag'
   | 'head-style-fallback'
   | 'class-overrides-attribute'
+  | 'unfolded-calc'
   | 'invalid-source';
 
 export interface Diagnostic {
@@ -126,7 +127,7 @@ export interface LoweredClasses {
   /** From mobile: and max-sm: classes. */
   mobile: Declaration[];
   /** Everything else (hover:, sm:...): Tailwind's selector and media, with lowered declarations. */
-  head: { selector: string; media: string[]; declarations: Declaration[] }[];
+  head: { selector: string; media: string[]; supports: string[]; declarations: Declaration[] }[];
   /** Classes Tailwind generated nothing for. */
   unknown: string[];
 }

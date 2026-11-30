@@ -279,6 +279,7 @@ describe('maizzle resolveProps', () => {
         {
           selector: '.rp-media',
           media: ['(max-width: 600px)'],
+          supports: [],
           declarations: [{ prop: 'color', value: '#123456', important: false }],
         },
       ]);
