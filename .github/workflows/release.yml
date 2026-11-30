@@ -1,29 +1,41 @@
 name: Release
 
-# Publishes to public npm when a version tag (v1.2.3) is pushed. Needs the NPM_TOKEN secret.
+# shiprig-action keeps a version PR open while changesets are pending; merging it publishes to
+# npm, pushes the v<version> tag and creates the GitHub release.
+#
+# npm trusted publishing (OIDC): no npm token. The trusted publisher on npm points at this file,
+# .github/workflows/release.yml, so keep the name. npm accepts provenance only from GitHub-hosted
+# runners, so this job stays on ubuntu-latest.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch: # publish by hand: a first release, or a retry
 
-permissions:
-  contents: read
-  id-token: write # npm provenance
+concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # version commits, tags, GitHub releases
+      pull-requests: write # the version PR
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Node 24 ships npm 11.5.1 or later, which trusted publishing needs.
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/
           cache: npm
+
       - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - name: Check the tag matches package.json
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Install shiprig
+        run: npm install -g @rigsmith/shiprig@1.29.0
+
+      - uses: rigsmith/shiprig-action@v0
+        with:
+          publish-script: shiprig publish --yes

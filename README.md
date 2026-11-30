@@ -284,6 +284,27 @@ npm run gen:examples   # after a change to the output: refresh examples/*.out.mj
 
 `examples/` holds a button, a card and a list with `{{#each}}` markers, with their rewritten MJML and rendered HTML checked in. A change to the output shows up in review as a diff.
 
+## Releasing
+
+Releases are made by [shiprig](https://rigsmith.dev/shiprig/) through `.github/workflows/release.yml`, from changesets:
+
+1. **Add a changeset** with [changerig](https://rigsmith.dev/changerig/) in the pull request that makes the change:
+
+   ```sh
+   npx @rigsmith/changerig add -t fix -p mjml-tailwind -m "What changed, for the changelog"
+   ```
+
+   - `-t fix` makes a patch release, `-t feat` a minor one, and `-t feat!` a breaking one.
+   - Run it with no flags to be asked instead.
+   - `npx @rigsmith/changerig status --verbose` shows the pending release.
+2. **Merge the pull request.** The release workflow opens or updates a version PR (`chore: release x.y.z`). That PR bumps `package.json` and writes `CHANGELOG.md`.
+3. **Merge the version PR.** The workflow then:
+   - publishes to the public npm registry;
+   - pushes the `vX.Y.Z` tag;
+   - creates the GitHub release `mjml-tailwind X.Y.Z` from the changelog entry.
+
+Publishing uses npm trusted publishing (OIDC) from `release.yml`, on a GitHub-hosted runner, with provenance. There are no npm tokens: npm trusts that workflow file, so keep its name.
+
 ## License
 
 MIT

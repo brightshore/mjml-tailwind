@@ -1,0 +1,14 @@
+{
+  "$schema": "https://rigsmith.dev/schemas/changeset-config.json",
+  "baseBranch": "main",
+  "access": "public",
+  "updateInternalDependencies": "patch",
+  "ignore": [],
+  "linked": [],
+  "fixed": [],
+  "forgeRelease": {
+    "mode": "combined",
+    "tag": "v${version}",
+    "name": "mjml-tailwind ${version}"
+  }
+}
