@@ -1,0 +1,20 @@
+<mjml support-dark-mode="true">
+<mj-head>
+<mj-style>
+.mjtw-1 a:hover { background-color: #086a4e !important; }
+</mj-style>
+</mj-head>
+  <mj-body background-color="#f3f4f6" background-color--dark="#111827">
+    <mj-section padding-top="32px" padding-bottom="32px" background-color="#ffffff" background-color--dark="#1f2937">
+      <mj-column>
+        <mj-text align="center" color="#111827" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18px" line-height="155.56%" color--dark="#f3f4f6">Your report is ready.</mj-text>
+        <mj-button
+          href="{{ reportUrl }}"
+          inner-padding="12px 24px" background-color="#0a7c5c" border-radius="6px" color="#ffffff" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="600" background-color--dark="#34d399" width--responsive="100%" css-class="mjtw-1"
+        >
+          View report
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

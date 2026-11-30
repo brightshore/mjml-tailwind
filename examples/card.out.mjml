@@ -1,0 +1,36 @@
+<mjml support-dark-mode="true">
+  <mj-head>
+    <mj-title>Weekly digest</mj-title>
+  <mj-style inline="inline">
+  .mjtw-1 > div { mso-line-height-rule: exactly; }
+  </mj-style>
+  <mj-style>
+  @media (prefers-color-scheme: dark) {
+    .mjtw-2 { color: #34d399 !important; }
+  }
+  .mjtw-2:hover { text-decoration: none !important; }
+  </mj-style>
+  </mj-head>
+  <mj-body background-color="#f3f4f6" background-color--dark="#111827">
+    <mj-section padding-top="40px" padding-bottom="16px" padding-top--responsive="16px">
+      <mj-column background-color="#ffffff" border="1px solid #e5e7eb" border-radius="12px" background-color--dark="#1f2937" border-color--dark="#364153">
+        <mj-image
+          src="https://placehold.co/560x240/0a7c5c/ffffff?text=Hello"
+          alt=""
+          padding="0" border-radius="12px 12px 0 0"
+        />
+        <mj-text padding="24px 24px 0" color="#111827" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="24px" font-weight="700" line-height="133.33%" color--dark="#f3f4f6" font-size--responsive="20px" line-height--responsive="140%">
+          A calmer inbox, one week at a time
+        </mj-text>
+        <mj-text padding="12px 24px" color="#6b7280" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16px" line-height="150%" color--dark="#9ca3af" css-class="mjtw-1">
+          <p style="margin: 0">Here is what changed in the projects you follow.</p>
+          <p style="margin-top: 12px; margin-bottom: 0">Read the summary, or <a href="{{ settingsUrl }}" class="mjtw-2" style="color: #0a7c5c; text-decoration: underline">change how often we write</a>.</p>
+        </mj-text>
+        <mj-divider padding-right="24px" padding-left="24px" border-width="1px" border-style="solid" border-color="#e5e7eb" />
+        <mj-button href="{{ digestUrl }}" inner-padding="12px 32px" align="center" padding-bottom="24px" background-color="#0a7c5c" border-radius="9999px" color="#ffffff" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" background-color--dark="#34d399" inner-padding--responsive="12px 24px">
+          Read the digest
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

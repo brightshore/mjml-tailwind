@@ -1,0 +1,30 @@
+<mjml>
+  <mj-body class="bg-canvas">
+    <mj-section class="bg-paper px-4 py-6">
+      <mj-column>
+        <mj-text class="font-body text-xl font-bold text-ink">Your order</mj-text>
+        <mj-table class="font-body text-sm text-ink">
+          <tr class="bg-gray-100 dark:bg-gray-800">
+            <th class="px-2 py-2 text-left">Item</th>
+            <th class="px-2 py-2 text-right">Price</th>
+          </tr>
+          {{#each items}}
+          <tr>
+            <td class="px-2 py-2 border-b border-gray-200">{{ this.name }}</td>
+            <td class="px-2 py-2 text-right border-b border-gray-200">{{ this.price }}</td>
+          </tr>
+          {{/each}}
+        </mj-table>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{#each notes}}</mj-raw>
+    <mj-section class="bg-paper px-4">
+      <mj-column>
+        <mj-text class="font-body text-sm text-muted my-1">
+          <span class="font-semibold text-ink">{{ this.title }}:</span> {{ this.body }}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{/each}}</mj-raw>
+  </mj-body>
+</mjml>

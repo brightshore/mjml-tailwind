@@ -1,0 +1,101 @@
+{
+  "name": "mjml-tailwind",
+  "version": "0.1.0",
+  "description": "Write MJML 6 emails with Tailwind CSS v4 classes: compiled to native MJML attributes, with dark mode, mobile variants and arbitrary values.",
+  "license": "MIT",
+  "author": "John Campion Jr",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brightshore/mjml-tailwind.git"
+  },
+  "homepage": "https://github.com/brightshore/mjml-tailwind#readme",
+  "bugs": {
+    "url": "https://github.com/brightshore/mjml-tailwind/issues"
+  },
+  "keywords": [
+    "mjml",
+    "tailwind",
+    "tailwindcss",
+    "email",
+    "dark-mode",
+    "responsive-email"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./core": {
+      "types": "./dist/core.d.mts",
+      "default": "./dist/core.mjs"
+    },
+    "./portable": {
+      "types": "./dist/core.d.mts",
+      "default": "./dist/portable.js"
+    },
+    "./package.json": "./package.json",
+    "./portable/iife": "./dist/portable.iife.js"
+  },
+  "bin": {
+    "mjml-tailwind": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "gen:attributes": "node scripts/gen-attributes.mjs",
+    "gen:examples": "node scripts/gen-examples.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build",
+    "gen:colors": "node scripts/gen-colors.mjs",
+    "gen:conformity": "UPDATE_CONFORMITY=1 vitest run test/conformity/differential.test.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "color-name": "1.1.4",
+    "lightningcss-wasm": "^1.33.0",
+    "mjml": "6.0.0-alpha.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-email": "6.11.17",
+    "rolldown": "1.3.4",
+    "tailwindcss": "^4.3.5",
+    "tsdown": "^0.23.7",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "lightningcss": "^1.33.0"
+  },
+  "peerDependenciesMeta": {
+    "lightningcss-wasm": {
+      "optional": true
+    },
+    "mjml": {
+      "optional": true
+    }
+  },
+  "peerDependencies": {
+    "lightningcss-wasm": "^1.30.0",
+    "mjml": "6.0.0-alpha.1",
+    "tailwindcss": "^4.1.0"
+  }
+}

@@ -1,0 +1,15 @@
+<mjml>
+  <mj-body class="bg-canvas">
+    <mj-section class="bg-paper py-8">
+      <mj-column>
+        <mj-text class="font-body text-ink text-center text-lg">Your report is ready.</mj-text>
+        <mj-button
+          href="{{ reportUrl }}"
+          class="bg-brand text-white font-body font-semibold rounded-md px-6 py-3 hover:bg-[#086a4e] mobile:w-full"
+        >
+          View report
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
