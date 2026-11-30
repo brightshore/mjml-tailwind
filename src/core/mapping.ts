@@ -159,7 +159,7 @@ export function mapDeclarations(decls: Decl[], ctx: MapContext): MapResult {
   }
 
   function mapBorders(): void {
-    // mj-divider: its line is a border of its own, with separate width, style and colour.
+    // mj-divider: its line is a border of its own, with separate width, style and color.
     if (
       allowed('border-width') ||
       (ctx.suffix === '--dark' && 'border-width' in ctx.spec.allowedAttributes)
@@ -190,11 +190,11 @@ export function mapDeclarations(decls: Decl[], ctx: MapContext): MapResult {
         continue;
       }
       if (width === undefined && style === undefined && color === undefined) continue;
-      if (width === undefined && style === undefined) continue; // colour alone has no border to colour
+      if (width === undefined && style === undefined) continue; // color alone has no border to color
       const value = [width ?? '1px', style ?? 'solid', color ?? 'currentcolor'].join(' ');
       set(prefix, value, [`${prefix}-width`, `${prefix}-style`, `${prefix}-color`, prefix]);
     }
-    // Colour classes with no border on this tag have nothing to colour; let them fall back.
+    // Color classes with no border on this tag have nothing to color; let them fall back.
   }
 
   function mapRadius(): void {

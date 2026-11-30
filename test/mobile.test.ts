@@ -37,7 +37,7 @@ describe('mobile variants', () => {
     });
   });
 
-  it('centres a block on phones with mobile:mx-auto', async () => {
+  it('centers a block on phones with mobile:mx-auto', async () => {
     const { mjml } = await render(doc('<mj-button href="#" class="ml-0 mobile:mx-auto">Go</mj-button>'));
     expect(attrsOf(mjml, 'mj-button')).toMatchObject({ 'align--responsive': 'center' });
   });

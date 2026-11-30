@@ -1,5 +1,5 @@
-// Generates src/generated/css-colors.ts: CSS named colours → six-digit hex. lightningcss shortens
-// colours to keywords (#ff0000 → red); the lowering step turns them back into hex with this table.
+// Generates src/generated/css-colors.ts: CSS named colors → six-digit hex. lightningcss shortens
+// colors to keywords (#ff0000 → red); the lowering step turns them back into hex with this table.
 // test/css-colors.test.ts fails if the table drifts from the color-name package.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

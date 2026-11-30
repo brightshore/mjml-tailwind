@@ -1,6 +1,6 @@
 // Differential conformity with React Email: every entry of classes.ts is lowered by us and
 // rendered by React Email's <Tailwind>, and the declarations are compared. Each row is "agree",
-// "deliberate" (equal once the allowlist's normalisation rules or a per-class exception apply) or
+// "deliberate" (equal once the allowlist's normalization rules or a per-class exception apply) or
 // "unexpected". The comparison is written to docs/conformity-react-email.md: run with
 // UPDATE_CONFORMITY=1 to rewrite it; otherwise the test fails when it is stale.
 
@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { Decl } from '../../src/core/css.js';
 import type { LoweredClasses } from '../../src/index.js';
 import { tw } from '../helpers.js';
-import { CLASS_EXCEPTIONS, type Context, NORMALISATION_RULES, type NormalisationRule } from './allowlist.js';
+import { CLASS_EXCEPTIONS, type Context, NORMALIZATION_RULES, type NormalizationRule } from './allowlist.js';
 import { CONFORMITY_CLASSES, SKIPPED_FIXTURE_CLASSES } from './classes.js';
 import { type OracleResult, reactEmail } from './oracle.js';
 
@@ -61,7 +61,7 @@ function key(decls: Decl[]): string {
 }
 
 function applyRules(
-  rules: NormalisationRule[],
+  rules: NormalizationRule[],
   ours: Decl[],
   theirs: Decl[],
 ): { ours: Decl[]; theirs: Decl[] } {
@@ -84,8 +84,8 @@ function classify(
   const theirs = canonical(theirsRaw);
   if (key(ours) === key(theirs)) return { verdict: 'agree', why: '' };
 
-  const rules = NORMALISATION_RULES.filter((r) => !r.contexts || r.contexts.includes(context));
-  const equalWith = (subset: NormalisationRule[]) => {
+  const rules = NORMALIZATION_RULES.filter((r) => !r.contexts || r.contexts.includes(context));
+  const equalWith = (subset: NormalizationRule[]) => {
     const n = applyRules(subset, ours, theirs);
     return key(n.ours) === key(n.theirs);
   };
@@ -108,7 +108,7 @@ function classify(
   const onlyTheirs = [...b].filter((x) => !a.has(x));
   return {
     verdict: 'unexpected',
-    why: `after normalisation, ours only: ${onlyOurs.join('; ') || '(none)'}; React Email only: ${onlyTheirs.join('; ') || '(none)'}`,
+    why: `after normalization, ours only: ${onlyOurs.join('; ') || '(none)'}; React Email only: ${onlyTheirs.join('; ') || '(none)'}`,
   };
 }
 
@@ -224,8 +224,8 @@ function renderReport(rows: Row[]): string {
     `- React Email: \`react-email@${reactEmailVersion()}\`, default config (no \`pixelBasedPreset\`), all entries rendered in one \`<Tailwind><Html><Head/><Body>\`.`,
     `- Tailwind: \`tailwindcss@${version('tailwindcss')}\` for both. React Email compiles with its own bundled copy of Tailwind's theme.css and utilities.css; we use the installed ones.`,
     "- **base** rows compare our `base` declarations with the element's inline `style`.",
-    "- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the declarations of the head `<style>` rules that target the classes React Email left on the element, matched by property. Media queries and selectors are shown but not compared: our `sm` breakpoint is MJML's 480px (React Email's is 40rem), our selectors are Tailwind's, and React Email sanitises class names.",
-    '- Values are compared after trivial whitespace normalisation, order-insensitively.',
+    "- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the declarations of the head `<style>` rules that target the classes React Email left on the element, matched by property. Media queries and selectors are shown but not compared: our `sm` breakpoint is MJML's 480px (React Email's is 40rem), our selectors are Tailwind's, and React Email sanitizes class names.",
+    '- Values are compared after trivial whitespace normalization, order-insensitively.',
     '',
     '| Verdict | Rows |',
     '| --- | --- |',
@@ -234,13 +234,13 @@ function renderReport(rows: Row[]): string {
     `| unexpected | ${count('unexpected')} |`,
     `| **total** | ${rows.length} |`,
     '',
-    '## Normalisation rules',
+    '## Normalization rules',
     '',
     'A **deliberate** row matches once these rules are applied; its reason names the rules the match needs.',
     '',
     '| Rule | What it does | Why |',
     '| --- | --- | --- |',
-    ...NORMALISATION_RULES.map(
+    ...NORMALIZATION_RULES.map(
       (r) =>
         `| \`${r.id}\` | ${r.description.replace(/\|/g, '\\|')}${r.contexts ? ` (${r.contexts.join(', ')} rows only)` : ''} | ${r.reason.replace(/\|/g, '\\|')} |`,
     ),

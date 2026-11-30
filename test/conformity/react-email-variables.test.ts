@@ -15,7 +15,7 @@ describe('resolve-all-css-variables', () => {
       .card { --brand: blue; color: var(--brand); }
       .default { color: var(--brand); }`;
     expect(base(css, 'card')).toEqual({ color: '#0000ff' });
-    // Colour keywords come out as six-digit hex.
+    // Color keywords come out as six-digit hex.
     expect(base(css, 'default')).toEqual({ color: '#ff0000' });
   });
 
@@ -97,7 +97,7 @@ describe('resolve-all-css-variables', () => {
     *, ::before, ::after, ::backdrop { --tw-leading: initial; }
   }
 }`;
-    // Upstream leaves calc() and oklch() for later passes; ours folds them (rem → px, hex colours,
+    // Upstream leaves calc() and oklch() for later passes; ours folds them (rem → px, hex colors,
     // padding-inline/-block → longhands, unitless line-height, text-decoration-line →
     // text-decoration). The point carried over: `--tw-leading: initial` from the properties layer
     // does not shadow the theme's line-height.

@@ -1,4 +1,4 @@
-// What the differential test accepts as a deliberate difference from React Email: normalisation
+// What the differential test accepts as a deliberate difference from React Email: normalization
 // rules (our documented conventions, and forms that mean the same CSS) and per-class exceptions.
 // A rule rewrites declarations toward one canonical form; an entry is "deliberate" when it only
 // matches once rules are applied, and the report names the rules it needed.
@@ -12,7 +12,7 @@ import { splitTopLevel } from '../../src/core/css.js';
 
 export type Context = 'base' | 'variant';
 
-export interface NormalisationRule {
+export interface NormalizationRule {
   id: string;
   description: string;
   reason: string;
@@ -39,7 +39,7 @@ const hex2 = (n: number) => n.toString(16).padStart(2, '0');
 const toHex = (r: number, g: number, b: number) => `#${hex2(r)}${hex2(g)}${hex2(b)}`;
 
 /** The CSS names lightningcss writes instead of a hex, when the name is shorter. */
-const NAMED_COLOURS: Record<string, string> = {
+const NAMED_COLORS: Record<string, string> = {
   red: '#ff0000',
   tan: '#d2b48c',
   navy: '#000080',
@@ -75,7 +75,7 @@ const NAMED_COLOURS: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// sRGB gamut mapping: the same oklch() colour converted the way React Email does it (per-channel
+// sRGB gamut mapping: the same oklch() color converted the way React Email does it (per-channel
 // clipping) and the way lightningcss does it (CSS Color 4 gamut mapping).
 
 /** React Email's oklch → rgb (its sanitize-declarations.ts, MIT): convert, clamp, toFixed(0). */
@@ -104,11 +104,11 @@ function clippedOklch(l: number, c: number, h: number): [number, number, number]
 
 const require = createRequire(import.meta.url);
 
-/** `r,g,b` as React Email writes a Tailwind theme colour → the hex lightningcss writes for it. */
+/** `r,g,b` as React Email writes a Tailwind theme color → the hex lightningcss writes for it. */
 const GAMUT: Map<string, string> = (() => {
   const theme = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
-  const colours = [...theme.matchAll(/--color-[\w-]+:\s*oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+|none)\)/g)];
-  const css = colours.map((m, i) => `.c${i} { color: oklch(${m[1]}% ${m[2]} ${m[3]}); }`).join('\n');
+  const colors = [...theme.matchAll(/--color-[\w-]+:\s*oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+|none)\)/g)];
+  const css = colors.map((m, i) => `.c${i} { color: oklch(${m[1]}% ${m[2]} ${m[3]}); }`).join('\n');
   const out = lightningcss
     .transform({ filename: 'gamut.css', code: Buffer.from(css), targets: { ie: 11 << 16 } })
     .code.toString();
@@ -116,7 +116,7 @@ const GAMUT: Map<string, string> = (() => {
   for (const m of out.matchAll(/\.c(\d+)\s*\{\s*color:\s*([^;}]+)/g))
     converted.set(Number(m[1]), m[2]?.trim() ?? '');
   const map = new Map<string, string>();
-  colours.forEach((m, i) => {
+  colors.forEach((m, i) => {
     const hue = m[3] === 'none' ? 0 : Number(m[3]);
     const rgb = clippedOklch(Number(m[1]) / 100, Number(m[2]), hue);
     const ours = canonicalHex(converted.get(i) ?? '');
@@ -126,7 +126,7 @@ const GAMUT: Map<string, string> = (() => {
 })();
 
 function canonicalHex(value: string): string | undefined {
-  const named = NAMED_COLOURS[value.toLowerCase()];
+  const named = NAMED_COLORS[value.toLowerCase()];
   if (named) return named;
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
   if (!m) return undefined;
@@ -349,7 +349,7 @@ function resolveTwVars(value: string): string {
 
 // ---------------------------------------------------------------------------------------------
 
-export const NORMALISATION_RULES: NormalisationRule[] = [
+export const NORMALIZATION_RULES: NormalizationRule[] = [
   {
     id: 'tw-initial-values',
     description:
@@ -362,7 +362,7 @@ export const NORMALISATION_RULES: NormalisationRule[] = [
     id: 'color-mix-identity',
     description: '`color-mix(in <space>, C 100%, transparent)` is compared as `C`.',
     reason:
-      'All of one colour mixed with nothing is that colour. We evaluate color-mix(), which email clients do not support; React Email leaves this form in place.',
+      'All of one color mixed with nothing is that color. We evaluate color-mix(), which email clients do not support; React Email leaves this form in place.',
     theirs: mapValues((v) =>
       v.replace(/color-mix\(in [\w-]+,\s*((?:[^(),]|\([^()]*\))+?)\s+100%,\s*transparent\)/g, '$1'),
     ),
@@ -372,7 +372,7 @@ export const NORMALISATION_RULES: NormalisationRule[] = [
     description:
       "React Email's `rgb(r,g,b)` is written `#rrggbb`, and its `rgb(r,g,b,a)` is written `rgba(r, g, b, a)` (opaque when a is 1 or 100%).",
     reason:
-      'Our convention: hex for opaque colours and rgba() for translucent ones, which every email client reads.',
+      'Our convention: hex for opaque colors and rgba() for translucent ones, which every email client reads.',
     theirs: mapValues((v) =>
       v.replace(/rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+%?))?\)/g, (_m, r, g, b, a?: string) => {
         const alpha = a === undefined ? 1 : a.endsWith('%') ? Number(a.slice(0, -1)) / 100 : Number(a);
@@ -383,7 +383,7 @@ export const NORMALISATION_RULES: NormalisationRule[] = [
   {
     id: 'srgb-gamut-mapping',
     description:
-      "For the Tailwind theme colours that lie outside sRGB (and a few rounding cases), React Email's per-channel clipping of the oklch() value is replaced by the colour lightningcss writes for the same oklch(): CSS Color 4 gamut mapping (e.g. blue-500 `rgb(43,127,255)` → `#3080ff`).",
+      "For the Tailwind theme colors that lie outside sRGB (and a few rounding cases), React Email's per-channel clipping of the oklch() value is replaced by the color lightningcss writes for the same oklch(): CSS Color 4 gamut mapping (e.g. blue-500 `rgb(43,127,255)` → `#3080ff`).",
     reason:
       "Both start from the same oklch() in Tailwind's theme. Ours is lightningcss's sRGB fallback, which is what Tailwind's own lightningcss-based build writes for browsers without oklch(); React Email clamps each channel instead. Up to 22/255 apart on one channel (orange-400).",
     theirs: mapValues((v) =>
@@ -401,17 +401,17 @@ export const NORMALISATION_RULES: NormalisationRule[] = [
     ),
   },
   {
-    id: 'named-colours',
-    description: 'A CSS colour name (`red`) and its hex (`#ff0000`) are the same colour.',
+    id: 'named-colors',
+    description: 'A CSS color name (`red`) and its hex (`#ff0000`) are the same color.',
     reason:
-      'lightningcss writes the shortest form of a colour, which for a few is its name; email clients all know the CSS named colours.',
-    ours: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLOURS[name] ?? m)),
-    theirs: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLOURS[name] ?? m)),
+      'lightningcss writes the shortest form of a color, which for a few is its name; email clients all know the CSS named colors.',
+    ours: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLORS[name] ?? m)),
+    theirs: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLORS[name] ?? m)),
   },
   {
     id: 'hsl-to-hex',
     description: "React Email's `hsl(h,s%,l%)` is written as its hex.",
-    reason: 'Our convention: colours as hex. Older Outlook builds do not read hsl().',
+    reason: 'Our convention: colors as hex. Older Outlook builds do not read hsl().',
     theirs: mapValues((v) =>
       v.replace(/hsl\(([\d.]+),([\d.]+)%,([\d.]+)%\)/g, (_m, h, s, l) =>
         toHex(...hslToRgb(Number(h), Number(s) / 100, Number(l) / 100)),
@@ -562,7 +562,7 @@ export const NORMALISATION_RULES: NormalisationRule[] = [
   {
     id: 'shadow-currentcolor',
     description: 'An explicit `currentcolor` in a `box-shadow` layer is dropped.',
-    reason: 'A shadow with no colour uses currentcolor; lightningcss drops it.',
+    reason: 'A shadow with no color uses currentcolor; lightningcss drops it.',
     theirs: (decls) =>
       decls.map((d) =>
         d.prop === 'box-shadow'
@@ -720,6 +720,6 @@ export const CLASS_EXCEPTIONS: ClassException[] = [
     classes: 'bg-[position:center_top]',
     context: 'base',
     reason:
-      'lightningcss writes `center top` as `top`: a single keyword centres the other axis. The same position.',
+      'lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position.',
   },
 ];

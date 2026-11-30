@@ -15,7 +15,7 @@ Options:
   -o, --output <file>    write to a file instead of stdout
   -c, --config <file>    options file: .json, .js or .mjs (same shape as the API options)
       --html             render the result to HTML with mjml (needs the mjml package)
-      --no-auto-dark     don't give theme colours their dark twin automatically
+      --no-auto-dark     don't give theme colors their dark twin automatically
       --strict           treat warnings as errors
   -h, --help             show this help
   -v, --version          print the version

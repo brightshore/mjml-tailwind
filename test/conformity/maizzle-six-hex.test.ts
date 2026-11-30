@@ -1,6 +1,6 @@
 // Ports Maizzle's sixHex transformer tests. Upstream expands three-digit hex in the HTML bgcolor
-// and color attributes. Ours is a value convention: every opaque colour we write, into an MJML
-// attribute or an inlined style, is lowercase six-digit hex. So each case puts the colour in a
+// and color attributes. Ours is a value convention: every opaque color we write, into an MJML
+// attribute or an inlined style, is lowercase six-digit hex. So each case puts the color in a
 // class on an MJML tag (attributes) or on HTML inside mj-table/mj-text (inline styles).
 
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ async function mjml(body: string): Promise<string> {
 // Upstream: src/tests/transformers/sixHex.test.ts
 describe('maizzle sixHex', () => {
   describe('basic', () => {
-    it('expands 3-digit hex in a background colour', async () => {
+    it('expands 3-digit hex in a background color', async () => {
       const out = await mjml('<mj-button class="bg-[#fff]">x</mj-button>');
       expect(attrsOf(out, 'mj-button')['background-color']).toBe('#ffffff');
     });
@@ -33,7 +33,7 @@ describe('maizzle sixHex', () => {
       expect(attrsOf(out, 'mj-button')['background-color']).toBe('#ffffff');
     });
 
-    it('writes a colour keyword as six-digit hex', async () => {
+    it('writes a color keyword as six-digit hex', async () => {
       const out = await mjml('<mj-button class="bg-[red]">x</mj-button>');
       expect(attrsOf(out, 'mj-button')['background-color']).toBe('#ff0000');
     });
@@ -52,7 +52,7 @@ describe('maizzle sixHex', () => {
       expect((await rewrite(source)).mjml).toBe(source);
     });
 
-    it('ignores colours written by the author', async () => {
+    it('ignores colors written by the author', async () => {
       // Upstream leaves `style="color: #fff"` alone; we leave the author's style text as written,
       // putting ours in front of it.
       const out = await mjml(

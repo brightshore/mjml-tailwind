@@ -77,7 +77,7 @@ export async function createMjmlTailwind(options: MjmlTailwindOptions = {}): Pro
   const lightningcss = options.lightningcss;
   if (!lightningcss) {
     throw new Error(
-      'mjml-tailwind/core needs options.lightningcss: pass lightningcss or an initialised lightningcss-wasm.',
+      'mjml-tailwind/core needs options.lightningcss: pass lightningcss or an initialized lightningcss-wasm.',
     );
   }
   const design = await createDesign(options);

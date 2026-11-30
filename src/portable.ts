@@ -1,6 +1,6 @@
 // The self-contained build for JavaScript engines without Node (an embedded V8, a browser):
 // shims first, then the core with Tailwind's stylesheets bundled in. The host passes an
-// initialised lightningcss-wasm as `lightningcss`.
+// initialized lightningcss-wasm as `lightningcss`.
 
 import './shims.js';
 import { theme, utilities } from 'virtual:tailwind-stylesheets';

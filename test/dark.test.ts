@@ -20,7 +20,7 @@ describe('dark mode', () => {
     expect(mjml.match(/support-dark-mode/g)).toHaveLength(1);
   });
 
-  it('gives theme colours their dark twin automatically', async () => {
+  it('gives theme colors their dark twin automatically', async () => {
     const { mjml } = await render(doc('<mj-button href="#" class="bg-primary text-white">Go</mj-button>'), {
       theme,
     });
@@ -50,7 +50,7 @@ describe('dark mode', () => {
     expect(attrsOf(mjml, 'mj-button')['background-color--dark']).toBe('#fb2c36');
   });
 
-  it('leaves palette colours and single-value theme colours alone', async () => {
+  it('leaves palette colors and single-value theme colors alone', async () => {
     const { mjml } = await render(doc('<mj-text class="text-ink bg-red-500">Hi</mj-text>'), { theme });
     expect(attrsOf(mjml, 'mj-text')).toEqual({ color: '#111827', 'container-background-color': '#fb2c36' });
     expect(mjml).not.toContain('support-dark-mode');
@@ -64,7 +64,7 @@ describe('dark mode', () => {
     expect(attrsOf(mjml, 'mj-button')).not.toHaveProperty('background-color--dark');
   });
 
-  it('colours borders in dark mode through border-color--dark', async () => {
+  it('colors borders in dark mode through border-color--dark', async () => {
     const { mjml } = await render(
       doc('<mj-button href="#" class="border-2 border-gray-200 dark:border-gray-700">Go</mj-button>'),
     );

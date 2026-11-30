@@ -17,7 +17,7 @@ becomes plain MJML that any MJML 6 compiler accepts:
 </mj-button>
 ```
 
-The rewrite runs once, when a template is compiled, never per send. Tailwind v4 itself compiles the classes, so arbitrary values, opacity modifiers, `!important`, `@theme`, `@utility` and plugins all work as they do on the web. The result is lowered to what email clients understand: hex and rgba colours, px, and no `var()`, `calc()` or `oklch()`.
+The rewrite runs once, when a template is compiled, never per send. Tailwind v4 itself compiles the classes, so arbitrary values, opacity modifiers, `!important`, `@theme`, `@utility` and plugins all work as they do on the web. The result is lowered to what email clients understand: hex and rgba colors, px, and no `var()`, `calc()` or `oklch()`.
 
 > **MJML 6 is in alpha.** This package targets `mjml@6.0.0-alpha.1`, pinned exactly, because it relies on MJML 6's `--dark` and `--responsive` attributes. It will follow MJML 6 to its stable release; expect attribute changes until then.
 
@@ -57,12 +57,12 @@ const { html } = await mjml2html(result.mjml);
 
 | Option | Default | |
 |---|---|---|
-| `theme` | — | `colors`, `fonts`, `fontSizes`, `spacing`, `radius`. Each entry becomes a Tailwind token (`bg-brand`, `font-body`, `text-title`, `p-gutter`, `rounded-card`). A colour can be `{ light, dark }`. |
+| `theme` | — | `colors`, `fonts`, `fontSizes`, `spacing`, `radius`. Each entry becomes a Tailwind token (`bg-brand`, `font-body`, `text-title`, `p-gutter`, `rounded-card`). A color can be `{ light, dark }`. |
 | `css` | — | Extra Tailwind CSS: `@theme`, `@utility`, `@custom-variant`, `@plugin "./my-plugin.js"`, `@import`. |
 | `base` | `process.cwd()` | Directory that `@import` and `@plugin` in `css` resolve against. |
-| `autoDark` | `true` | Give theme colours that declare a `dark` value their `--dark` twin automatically. |
+| `autoDark` | `true` | Give theme colors that declare a `dark` value their `--dark` twin automatically. |
 | `mobileVariants` | `['mobile', 'max-sm']` | Variants that mean MJML's mobile breakpoint (480px). |
-| `palette` | `'tailwind'` | `'none'` drops Tailwind's palette, leaving only your theme colours. |
+| `palette` | `'tailwind'` | `'none'` drops Tailwind's palette, leaving only your theme colors. |
 | `onUnsupported` | `'fallback'` | How head-style fallbacks are reported: `'fallback'` (info), `'warn'` or `'error'`. |
 | `components` | — | Allowed attributes of custom components you registered with MJML. |
 | `filename` | — | Shown in diagnostics. |
@@ -95,7 +95,7 @@ Each `mj-*` tag's classes become the attributes in that component's own MJML `al
 | `bg-[url(...)]` | sections, wrappers, hero | `background-url` |
 | `text-left/center/right` | text, image, divider | `align` (`text-align` where MJML has it, as on buttons and sections) |
 | `rounded-*` | | `border-radius` (`container-border-radius` on text and other leaf blocks) |
-| `border`, `border-t`, `border-*` colours | | `border`, `border-top`... as `1px solid #e5e7eb` |
+| `border`, `border-t`, `border-*` colors | | `border`, `border-top`... as `1px solid #e5e7eb` |
 | `border-*` | `mj-divider` | `border-width`, `border-style`, `border-color` |
 | `leading-*` | | `line-height`. A unitless value becomes a percentage (`1.5` → `150%`). |
 | `text-*`, `font-*`, `tracking-*`, `uppercase`, `underline`, `w-*`, `h-*`, `align-*` | | `color`, `font-size`, `font-family`, `font-weight`, `font-style`, `letter-spacing`, `text-transform`, `text-decoration`, `width`, `height`, `vertical-align` |
@@ -107,7 +107,7 @@ When two classes set the same property, the later rule in Tailwind's own CSS ord
 ### Dark mode
 
 - **`dark:` maps to MJML 6's `--dark` attributes:** `dark:bg-gray-900` becomes `background-color--dark`. When a `--dark` attribute is written, `support-dark-mode="true"` is added to `<mjml>`, as MJML 6 requires.
-- **Automatic dark mode is on by default.** A theme colour declared as `{ light, dark }` gets its `--dark` twin wherever it is used, opacity modifiers included (`bg-brand/50`). An explicit `dark:` class wins over the automatic twin. Palette colours (`bg-red-500`) and single-value theme colours stay single unless you write `dark:`.
+- **Automatic dark mode is on by default.** A theme color declared as `{ light, dark }` gets its `--dark` twin wherever it is used, opacity modifiers included (`bg-brand/50`). An explicit `dark:` class wins over the automatic twin. Palette colors (`bg-red-500`) and single-value theme colors stay single unless you write `dark:`.
 - **A dark style MJML has no `--dark` attribute for** (`dark:font-bold`) goes into a head rule inside `@media (prefers-color-scheme: dark)`.
 
 ### Phones
@@ -150,7 +150,7 @@ Some styles have no MJML attribute: `hover:`, `focus:` and other pseudo-classes,
 
 ### What is never touched
 
-Only `class` attributes are rewritten, and head styles and `support-dark-mode` are added. Every other byte of the template passes through as written: text, comments, other attributes, whitespace, and template markers such as `{{ }}`, `{{#each}}`, `{% %}` and `<mj-raw>{{#if}}</mj-raw>`. There is no HTML parser re-serialising your markup.
+Only `class` attributes are rewritten, and head styles and `support-dark-mode` are added. Every other byte of the template passes through as written: text, comments, other attributes, whitespace, and template markers such as `{{ }}`, `{{#each}}`, `{% %}` and `<mj-raw>{{#if}}</mj-raw>`. There is no HTML parser re-serializing your markup.
 
 ## Supported and not supported
 
@@ -198,11 +198,11 @@ npx mjml-tailwind theme --config mjml-tailwind.config.json > mjml-theme.css
 
 The core uses no Node APIs, so it runs in any JavaScript engine without Node, such as an embedded V8 or a browser. Two builds are provided:
 
-- **`mjml-tailwind/core`** is the core on its own. You pass `lightningcss` (the native module, or an initialised `lightningcss-wasm`), plus `loadStylesheet` or `tailwindStylesheets` for Tailwind's `theme.css` and `utilities.css`.
+- **`mjml-tailwind/core`** is the core on its own. You pass `lightningcss` (the native module, or an initialized `lightningcss-wasm`), plus `loadStylesheet` or `tailwindStylesheets` for Tailwind's `theme.css` and `utilities.css`.
 - **`mjml-tailwind/portable`** (ES module) and **`mjml-tailwind/portable/iife`** (a classic script defining `MjmlTailwind`) are self-contained.
   - Tailwind and its stylesheets are bundled in.
   - The bundle has small fallbacks for `TextEncoder`, `TextDecoder`, `queueMicrotask`, `structuredClone` and `crypto.getRandomValues`, installed only when the engine lacks them.
-  - You pass an initialised lightningcss-wasm:
+  - You pass an initialized lightningcss-wasm:
 
 ```js
 import init, { transform } from 'lightningcss-wasm';
@@ -224,18 +224,18 @@ All three compile Tailwind v4 classes and lower the result to email-safe CSS. Th
 | Templates | MJML | HTML (Vue SFC components) | React (JSX) |
 | Base styles become | **MJML attributes**, so MJML builds Outlook-safe tables with them | Inline `style` | Inline `style` |
 | `hover:`, breakpoints | Head `<mj-style>` on the inner element | `<style>` in the head | `<style>` in the head |
-| Dark mode | `dark:` → MJML 6 `--dark` attributes, plus automatic dark twins for theme colours | `dark:` media rules | `dark:` media rules |
+| Dark mode | `dark:` → MJML 6 `--dark` attributes, plus automatic dark twins for theme colors | `dark:` media rules | `dark:` media rules |
 | Mobile | `mobile:`/`max-sm:` → MJML 6 `--responsive` attributes | Media rules | Media rules |
 | Arbitrary values, `!`, opacity, `@theme`, plugins | Yes | Yes | Yes |
 | Compile-time errors per tag and line | Yes | No | No |
 
-The CSS lowering follows the same steps as both projects: resolving `var()` from `:root` and `@property`, folding `calc()`, converting modern colours, flattening nesting, and re-quoting font families.
+The CSS lowering follows the same steps as both projects: resolving `var()` from `:root` and `@property`, folding `calc()`, converting modern colors, flattening nesting, and re-quoting font families.
 
 ### Conformity
 
 The lowering is tested against both projects in three layers:
 
-1. **Ported test cases.** React Email's CSS specs (variable resolution, `calc()`, declaration sanitising, downlevelling for email clients, rule extraction) and Maizzle's `resolveProps`, `tailwindcss`, `shorthandCss`, `sixHex`, `quoteFontFamilies` and `pruneVars` tests run against our lowering, in `test/conformity/`. Cases that only make sense for React or Vue are skipped, and each skip names its reason.
+1. **Ported test cases.** React Email's CSS specs (variable resolution, `calc()`, declaration sanitizing, downleveling for email clients, rule extraction) and Maizzle's `resolveProps`, `tailwindcss`, `shorthandCss`, `sixHex`, `quoteFontFamilies` and `pruneVars` tests run against our lowering, in `test/conformity/`. Cases that only make sense for React or Vue are skipped, and each skip names its reason.
 2. **A differential test against React Email.** Every class in React Email's Tailwind fixtures, plus arbitrary values and properties, opacity modifiers, `!`, `dark:`, `hover:`, `sm:` and `max-sm:`, goes through both React Email and mjml-tailwind. The two outputs are compared declaration by declaration. Each row is one of:
    - **agrees**;
    - **differs deliberately**, matching under a documented rule (hex instead of `rgb()`, px instead of rem...);
@@ -253,13 +253,13 @@ The lowering is tested against both projects in three layers:
 
    Thirteen rows are per-class exceptions:
    - container queries and `starting:`, which email can't use and which are reported as warnings;
-   - bare gradients with no colour stops;
+   - bare gradients with no color stops;
    - classes that compose through Tailwind's custom properties, such as `leading-7 text-xl`;
    - the `container` breakpoint;
    - two equivalent values.
 3. **The MJML attribute mapping** has no counterpart in either project, so it is covered by this package's own tests and the rendered examples.
 
-Upstream sources and their licences are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Upstream sources and their licenses are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Developing
 
@@ -274,6 +274,6 @@ npm run gen:examples   # after a change to the output: refresh examples/*.out.mj
 
 `examples/` holds a button, a card and a list with `{{#each}}` markers, with their rewritten MJML and rendered HTML checked in. A change to the output shows up in review as a diff.
 
-## Licence
+## License
 
 MIT

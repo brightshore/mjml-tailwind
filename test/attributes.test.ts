@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { attrsOf, doc, render } from './helpers.js';
 
 describe('classes become MJML attributes', () => {
-  it('maps a button: colours, typography, radius, Tailwind padding as inner-padding', async () => {
+  it('maps a button: colors, typography, radius, Tailwind padding as inner-padding', async () => {
     const { mjml, html } = await render(
       doc(
         '<mj-button href="https://example.com" class="bg-blue-600 text-white font-bold uppercase rounded-full px-8 py-3 text-lg tracking-wide">Go</mj-button>',

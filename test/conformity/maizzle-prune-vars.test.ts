@@ -131,7 +131,7 @@ describe('maizzle pruneVars', () => {
     it('does not output a var from a :root inside @media', async () => {
       // Upstream keeps `--dark: black` and the var() using it, for the browser to resolve. We take
       // only unconditional :root variables as globals and never output var(), so this rule's
-      // colour has nothing to resolve to and is dropped.
+      // color has nothing to resolve to and is dropped.
       const out = await lowered('pv-media-used', options);
       expect(text(out)).not.toContain('--media-dark');
       expect(text(out)).not.toContain('var(');

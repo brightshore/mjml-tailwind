@@ -7,8 +7,8 @@ For each of the 653 class lists in `test/conformity/classes.ts`, our lowered dec
 - React Email: `react-email@6.11.17`, default config (no `pixelBasedPreset`), all entries rendered in one `<Tailwind><Html><Head/><Body>`.
 - Tailwind: `tailwindcss@4.3.5` for both. React Email compiles with its own bundled copy of Tailwind's theme.css and utilities.css; we use the installed ones.
 - **base** rows compare our `base` declarations with the element's inline `style`.
-- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the declarations of the head `<style>` rules that target the classes React Email left on the element, matched by property. Media queries and selectors are shown but not compared: our `sm` breakpoint is MJML's 480px (React Email's is 40rem), our selectors are Tailwind's, and React Email sanitises class names.
-- Values are compared after trivial whitespace normalisation, order-insensitively.
+- **dark / mobile / head** rows compare our `dark`, `autoDark`, `mobile` and `head` declarations with the declarations of the head `<style>` rules that target the classes React Email left on the element, matched by property. Media queries and selectors are shown but not compared: our `sm` breakpoint is MJML's 480px (React Email's is 40rem), our selectors are Tailwind's, and React Email sanitizes class names.
+- Values are compared after trivial whitespace normalization, order-insensitively.
 
 | Verdict | Rows |
 | --- | --- |
@@ -17,18 +17,18 @@ For each of the 653 class lists in `test/conformity/classes.ts`, our lowered dec
 | unexpected | 0 |
 | **total** | 658 |
 
-## Normalisation rules
+## Normalization rules
 
 A **deliberate** row matches once these rules are applied; its reason names the rules the match needs.
 
 | Rule | What it does | Why |
 | --- | --- | --- |
 | `tw-initial-values` | React Email's unresolved `var(--tw-*)` references (in head rules, and `--tw-border-style`) are replaced by Tailwind's @property initial values or the var()'s fallback. | We resolve every custom property, because email clients drop var(). React Email resolves them in inline styles but leaves some in its head <style>, where the value means the same once resolved. |
-| `color-mix-identity` | `color-mix(in <space>, C 100%, transparent)` is compared as `C`. | All of one colour mixed with nothing is that colour. We evaluate color-mix(), which email clients do not support; React Email leaves this form in place. |
-| `rgb-to-hex` | React Email's `rgb(r,g,b)` is written `#rrggbb`, and its `rgb(r,g,b,a)` is written `rgba(r, g, b, a)` (opaque when a is 1 or 100%). | Our convention: hex for opaque colours and rgba() for translucent ones, which every email client reads. |
-| `srgb-gamut-mapping` | For the Tailwind theme colours that lie outside sRGB (and a few rounding cases), React Email's per-channel clipping of the oklch() value is replaced by the colour lightningcss writes for the same oklch(): CSS Color 4 gamut mapping (e.g. blue-500 `rgb(43,127,255)` → `#3080ff`). | Both start from the same oklch() in Tailwind's theme. Ours is lightningcss's sRGB fallback, which is what Tailwind's own lightningcss-based build writes for browsers without oklch(); React Email clamps each channel instead. Up to 22/255 apart on one channel (orange-400). |
-| `named-colours` | A CSS colour name (`red`) and its hex (`#ff0000`) are the same colour. | lightningcss writes the shortest form of a colour, which for a few is its name; email clients all know the CSS named colours. |
-| `hsl-to-hex` | React Email's `hsl(h,s%,l%)` is written as its hex. | Our convention: colours as hex. Older Outlook builds do not read hsl(). |
+| `color-mix-identity` | `color-mix(in <space>, C 100%, transparent)` is compared as `C`. | All of one color mixed with nothing is that color. We evaluate color-mix(), which email clients do not support; React Email leaves this form in place. |
+| `rgb-to-hex` | React Email's `rgb(r,g,b)` is written `#rrggbb`, and its `rgb(r,g,b,a)` is written `rgba(r, g, b, a)` (opaque when a is 1 or 100%). | Our convention: hex for opaque colors and rgba() for translucent ones, which every email client reads. |
+| `srgb-gamut-mapping` | For the Tailwind theme colors that lie outside sRGB (and a few rounding cases), React Email's per-channel clipping of the oklch() value is replaced by the color lightningcss writes for the same oklch(): CSS Color 4 gamut mapping (e.g. blue-500 `rgb(43,127,255)` → `#3080ff`). | Both start from the same oklch() in Tailwind's theme. Ours is lightningcss's sRGB fallback, which is what Tailwind's own lightningcss-based build writes for browsers without oklch(); React Email clamps each channel instead. Up to 22/255 apart on one channel (orange-400). |
+| `named-colors` | A CSS color name (`red`) and its hex (`#ff0000`) are the same color. | lightningcss writes the shortest form of a color, which for a few is its name; email clients all know the CSS named colors. |
+| `hsl-to-hex` | React Email's `hsl(h,s%,l%)` is written as its hex. | Our convention: colors as hex. Older Outlook builds do not read hsl(). |
 | `alpha-precision` | Alpha values compared to two decimals (`0.50196` from `#…80` and `0.5`). | An 8-digit hex alpha is in 1/255 steps; lightningcss rounds it to two decimals. Invisible. |
 | `rem-to-px` | React Email's `rem` lengths are written in `px` at 16px to the rem. | Our convention: email clients disagree on the root font size, and Outlook ignores rem. |
 | `calc-folding` | A calc() whose terms share one unit is folded to its result (`calc(50px + 48px)` → `98px`). | We let lightningcss evaluate calc() so email clients without calc() support still get a length; the value is the same. |
@@ -45,7 +45,7 @@ A **deliberate** row matches once these rules are applied; its reason names the 
 | `scale-number` | `scale: 95% 95%` is compared as `scale: 0.95`. | A percentage scale is the same as its number, and equal X and Y can be written once. |
 | `gradient-default-direction` | `linear-gradient(to bottom, …)` is compared as `linear-gradient(…)`. | `to bottom` is the default direction; lightningcss drops it. |
 | `filter-default-amount` | `grayscale(100%)` / `invert(100%)` / `sepia(100%)` are compared as `grayscale()` and so on. | An omitted amount defaults to 100%. We write it out for older email engines; React Email leaves it out. |
-| `shadow-currentcolor` | An explicit `currentcolor` in a `box-shadow` layer is dropped. | A shadow with no colour uses currentcolor; lightningcss drops it. |
+| `shadow-currentcolor` | An explicit `currentcolor` in a `box-shadow` layer is dropped. | A shadow with no color uses currentcolor; lightningcss drops it. |
 | `zero-length-unit` | A zero length is compared without its unit (`0px` → `0`). | lightningcss drops the unit of a zero length; the same length. |
 | `opacity-number` | `opacity: 50%` is compared as `opacity: 0.5`. | A percentage opacity is a newer CSS form; the number is read by every email client. |
 | `shadow-zero-spread` | A `box-shadow` layer with a zero spread is compared without it (`0 1px 3px 0 #000` → `0 1px 3px #000`). | The spread defaults to 0; lightningcss drops it. |
@@ -69,7 +69,7 @@ A **deliberate** row matches once these rules are applied; its reason names the 
 | `grayscale blur-sm` | base | Tailwind's filter utilities compose through custom properties, so both filters apply. React Email resolves them per class and keeps only the last. |
 | `container` | variant | The container's max-width follows the sm breakpoint, which is MJML's 480px here and 40rem in React Email. |
 | `[background:url(x.png)_no-repeat]` | base | React Email drops the space between `url(x.png)` and `no-repeat`; ours keeps the two values apart. |
-| `bg-[position:center_top]` | base | lightningcss writes `center top` as `top`: a single keyword centres the other axis. The same position. |
+| `bg-[position:center_top]` | base | lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position. |
 
 ## Fixture classes not compared
 
@@ -316,7 +316,7 @@ React Email compiles nothing for these with its default config:
 | `aspect-[16/9]` | base | `aspect-ratio: 16 / 9` | `aspect-ratio: 16/9` | agree |  |
 | `text-[min(5vw,24px)]` | base | `font-size: min(5vw, 24px)` | `font-size: min(5vw,24px)` | agree |  |
 | `bg-[length:200px_100px]` | base | `background-size: 200px 100px` | `background-size: 200px 100px` | agree |  |
-| `bg-[position:center_top]` | base | `background-position: top` | `background-position: center top` | deliberate | exception: lightningcss writes `center top` as `top`: a single keyword centres the other axis. The same position. |
+| `bg-[position:center_top]` | base | `background-position: top` | `background-position: center top` | deliberate | exception: lightningcss writes `center top` as `top`: a single keyword centers the other axis. The same position. |
 | `bg-[url(/hero.png)]` | base | `background-image: url("/hero.png")` | `background-image: url(/hero.png)` | deliberate | url-quotes |
 | `content-['→']` | base | `content: "→"` | `content: "→"` | agree |  |
 | `grid-cols-[1fr_2fr]` | base | `grid-template-columns: 1fr 2fr` | `grid-template-columns: 1fr 2fr` | agree |  |
@@ -329,7 +329,7 @@ React Email compiles nothing for these with its default config:
 | `[-ms-text-size-adjust:100%]` | base | `-ms-text-size-adjust: 100%` | `-ms-text-size-adjust: 100%` | agree |  |
 | `[text-size-adjust:none]` | base | `text-size-adjust: none` | `text-size-adjust: none` | agree |  |
 | `[border-collapse:collapse]` | base | `border-collapse: collapse` | `border-collapse: collapse` | agree |  |
-| `[color:red]` | base | `color: #ff0000` | `color: red` | deliberate | named-colours |
+| `[color:red]` | base | `color: #ff0000` | `color: red` | deliberate | named-colors |
 | `[line-height:1.5]` | base | `line-height: 1.5` | `line-height: 1.5` | agree |  |
 | `[font-family:Arial,sans-serif]` | base | `font-family: Arial, sans-serif` | `font-family: Arial,sans-serif` | agree |  |
 | `[background:url(x.png)_no-repeat]` | base | `background: url("x.png") no-repeat` | `background: url(x.png)no-repeat` | deliberate | exception: React Email drops the space between `url(x.png)` and `no-repeat`; ours keeps the two values apart. |
@@ -340,7 +340,7 @@ React Email compiles nothing for these with its default config:
 | `[letter-spacing:.02em]` | base | `letter-spacing: 0.02em` | `letter-spacing: .02em` | deliberate | leading-zero |
 | `[word-break:break-word]` | base | `word-break: break-word` | `word-break: break-word` | agree |  |
 | `[display:none]` | base | `display: none` | `display: none` | agree |  |
-| `hover:[color:red]` | head | `@media (hover: hover) { color: #ff0000 }` | `@media (hover:hover) { color: red !important }` | deliberate | named-colours, head-important |
+| `hover:[color:red]` | head | `@media (hover: hover) { color: #ff0000 }` | `@media (hover:hover) { color: red !important }` | deliberate | named-colors, head-important |
 | `dark:[color:#eee]` | dark | `dark { color: #eeeeee }` | `@media (prefers-color-scheme:dark) { color: rgb(238,238,238) !important }` | deliberate | rgb-to-hex, head-important |
 | `max-sm:[display:block]` | mobile | `mobile { display: block }` | `@media (max-width:40rem) { display: block !important }` | deliberate | head-important |
 | `bg-red-500/50` | base | `background-color: rgba(251, 44, 54, 0.5)` | `background-color: rgb(251,44,54,0.5)` | deliberate | rgb-to-hex |

@@ -2,7 +2,7 @@
 // values and media queries. Each upstream stylesheet is fed through our own lowering in place of
 // the Tailwind build (react-email-helpers.ts).
 //
-// Colour convention: upstream writes `rgb(r,g,b)` / `rgb(r,g,b,a)`; ours writes opaque colours as
+// Color convention: upstream writes `rgb(r,g,b)` / `rgb(r,g,b,a)`; ours writes opaque colors as
 // lowercase 6-digit hex and translucent ones as `rgba(r, g, b, a)`.
 
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { lowerCss } from './react-email-helpers.js';
 
 /** The inline style one rule of declarations lowers to. */
 const lower = (declarations: string) => styleObject(lowerCss(`.x { ${declarations} }`, 'x').base);
-const colour = (value: string) => lower(`color: ${value};`).color;
+const color = (value: string) => lower(`color: ${value};`).color;
 
 /** Head CSS for an element's non-inlinable rules, as the transform renders it (selectors kept). */
 const headCss = (css: string, classes: string) =>
@@ -84,49 +84,49 @@ describe('sanitize-declarations', () => {
   });
 
   it('oklch to rgb conversion', () => {
-    // lightningcss maps out-of-sRGB colours into gamut by reducing chroma (CSS Color 4) where
+    // lightningcss maps out-of-sRGB colors into gamut by reducing chroma (CSS Color 4) where
     // upstream clips each channel, and rounds channels slightly differently:
     // upstream rgb(0,255,229) for oklch(90.5% 0.2 180), out of gamut; rgb(255,251,126,0.8).
-    expect(colour('oklch(90.5% 0.2 180)')).toBe('#46ffe3');
-    expect(colour('oklch(96.6% 0.147 107 / 80%)')).toBe('rgba(255, 251, 127, 0.8)');
-    expect(colour('oklch(96.6% 0.147 107deg / 80%)')).toBe('rgba(255, 251, 127, 0.8)');
-    expect(colour('oklch(92.6% 0.0546 218 / 50%)')).toBe('rgba(191, 240, 255, 0.5)');
-    expect(colour('oklch(88.3% 0.102 329)')).toBe('#ffc1fa');
-    expect(colour('oklch(69.3% 0.206 42.8)')).toBe('#ff6400');
+    expect(color('oklch(90.5% 0.2 180)')).toBe('#46ffe3');
+    expect(color('oklch(96.6% 0.147 107 / 80%)')).toBe('rgba(255, 251, 127, 0.8)');
+    expect(color('oklch(96.6% 0.147 107deg / 80%)')).toBe('rgba(255, 251, 127, 0.8)');
+    expect(color('oklch(92.6% 0.0546 218 / 50%)')).toBe('rgba(191, 240, 255, 0.5)');
+    expect(color('oklch(88.3% 0.102 329)')).toBe('#ffc1fa');
+    expect(color('oklch(69.3% 0.206 42.8)')).toBe('#ff6400');
   });
 
   it('rgba space syntax to comma syntax conversion', () => {
-    expect(colour('rgb(255 0 128)')).toBe('#ff0080');
-    expect(colour('rgb(255 0 128 / 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
-    expect(colour('rgb(100% 0% 50% / 50%)')).toBe('rgba(255, 0, 128, 0.5)');
-    expect(colour('rgb(255 0 128 / 50%)')).toBe('rgba(255, 0, 128, 0.5)');
-    expect(colour('rgb(255 0 128 / 1)')).toBe('#ff0080');
+    expect(color('rgb(255 0 128)')).toBe('#ff0080');
+    expect(color('rgb(255 0 128 / 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
+    expect(color('rgb(100% 0% 50% / 50%)')).toBe('rgba(255, 0, 128, 0.5)');
+    expect(color('rgb(255 0 128 / 50%)')).toBe('rgba(255, 0, 128, 0.5)');
+    expect(color('rgb(255 0 128 / 1)')).toBe('#ff0080');
     expect(lower('background: linear-gradient(rgb(0 0 255), rgb(0 255 0 / 0.8));')).toEqual({
       background: 'linear-gradient(#0000ff, rgba(0, 255, 0, 0.8))',
     });
-    expect(colour('rgb(  255   0   128  /  0.7  )')).toBe('rgba(255, 0, 128, 0.7)');
-    expect(colour('rgb(0 0 0)')).toBe('#000000');
-    expect(colour('rgb(255, 0, 128)')).toBe('#ff0080');
-    expect(colour('rgba(255 0 128 / 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
-    expect(colour('rgba(100% 0% 50% / 100%)')).toBe('#ff0080');
-    expect(colour('rgba(255, 0, 128, 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
+    expect(color('rgb(  255   0   128  /  0.7  )')).toBe('rgba(255, 0, 128, 0.7)');
+    expect(color('rgb(0 0 0)')).toBe('#000000');
+    expect(color('rgb(255, 0, 128)')).toBe('#ff0080');
+    expect(color('rgba(255 0 128 / 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
+    expect(color('rgba(100% 0% 50% / 100%)')).toBe('#ff0080');
+    expect(color('rgba(255, 0, 128, 0.5)')).toBe('rgba(255, 0, 128, 0.5)');
   });
 
   it('hex to rgb conversion', () => {
-    expect(colour('#f0a')).toBe('#ff00aa');
+    expect(color('#f0a')).toBe('#ff00aa');
     // Upstream keeps the alpha unrounded (0.5333333333333333, 0.5019607843137255).
-    expect(colour('#f0a8')).toBe('rgba(255, 0, 170, 0.533)');
-    expect(colour('#ff00aa')).toBe('#ff00aa');
-    expect(colour('#ff00aa80')).toBe('rgba(255, 0, 170, 0.5)');
-    expect(colour('#000')).toBe('#000000');
-    expect(colour('#fff')).toBe('#ffffff');
-    expect(colour('#00ff00')).toBe('#00ff00');
-    expect(colour('#0000ff')).toBe('#0000ff');
-    expect(colour('#abcdef')).toBe('#abcdef');
-    expect(colour('#ABCDEF')).toBe('#abcdef');
-    expect(colour('#AbCdEf')).toBe('#abcdef');
-    expect(colour('#ff000000')).toBe('rgba(255, 0, 0, 0)');
-    // Upstream's last colour is rgb(0,105,199): oklch(50% 0.2 240) is out of sRGB, and
+    expect(color('#f0a8')).toBe('rgba(255, 0, 170, 0.533)');
+    expect(color('#ff00aa')).toBe('#ff00aa');
+    expect(color('#ff00aa80')).toBe('rgba(255, 0, 170, 0.5)');
+    expect(color('#000')).toBe('#000000');
+    expect(color('#fff')).toBe('#ffffff');
+    expect(color('#00ff00')).toBe('#00ff00');
+    expect(color('#0000ff')).toBe('#0000ff');
+    expect(color('#abcdef')).toBe('#abcdef');
+    expect(color('#ABCDEF')).toBe('#abcdef');
+    expect(color('#AbCdEf')).toBe('#abcdef');
+    expect(color('#ff000000')).toBe('rgba(255, 0, 0, 0)');
+    // Upstream's last color is rgb(0,105,199): oklch(50% 0.2 240) is out of sRGB, and
     // lightningcss maps it into gamut by chroma (see oklch above) rather than clipping.
     expect(lower('background: linear-gradient(#0000ff, rgb(0 255 0), oklch(50% 0.2 240));')).toEqual({
       background: 'linear-gradient(#0000ff, #00ff00, #006aa2)',
@@ -144,10 +144,10 @@ describe('sanitize-declarations', () => {
     });
   });
 
-  it('hex to rgb conversion: colours with a short CSS name stay hex', () => {
-    expect(colour('#ff0000')).toBe('#ff0000');
-    expect(colour('#ff0000ff')).toBe('#ff0000');
-    expect(colour('rgb(255 0 0)')).toBe('#ff0000');
+  it('hex to rgb conversion: colors with a short CSS name stay hex', () => {
+    expect(color('#ff0000')).toBe('#ff0000');
+    expect(color('#ff0000ff')).toBe('#ff0000');
+    expect(color('rgb(255 0 0)')).toBe('#ff0000');
     expect(lower('background: linear-gradient(#ff0000, #00ff00, #0000ff);')).toEqual({
       background: 'linear-gradient(#ff0000, #00ff00, #0000ff)',
     });
@@ -158,7 +158,7 @@ describe('sanitize-declarations', () => {
     expect(lower('border-color: rgb(128, 128, 128);')).toEqual({ 'border-color': '#808080' });
   });
 
-  // A variant of upstream's string case: text inside a quoted string is not a colour.
+  // A variant of upstream's string case: text inside a quoted string is not a color.
   it('leaves hex-looking text inside strings alone', () => {
     expect(lower('content: "Call #add now";')).toEqual({ content: '"Call #add now"' });
   });
@@ -181,8 +181,8 @@ describe('sanitize-declarations', () => {
 
   describe('complex scenarios', () => {
     it('handles multiple declarations with different rgb formats', () => {
-      // Upstream's border-color is rgb(128, 128, 128); the named-colour case above covers it, and a
-      // colour with no short name stands in for it here.
+      // Upstream's border-color is rgb(128, 128, 128); the named-color case above covers it, and a
+      // color with no short name stands in for it here.
       expect(
         lower(
           'color: rgb(255 0 128 / 0.5); background-color: rgb(0 255 0); border-color: rgb(120, 120, 120);',

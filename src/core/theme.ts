@@ -7,7 +7,7 @@ export const DEFAULT_MOBILE_VARIANTS = ['mobile', 'max-sm'];
 
 const tokenName = (name: string): string => name.replace(/[^\w-]/g, '-');
 
-/** `@theme` block for the theme input, plus the light/dark values of colours that have a twin. */
+/** `@theme` block for the theme input, plus the light/dark values of colors that have a twin. */
 export function themeTokens(theme: ThemeInput | undefined): {
   css: string;
   dark: Map<string, string>;

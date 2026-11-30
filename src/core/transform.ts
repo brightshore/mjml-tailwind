@@ -28,7 +28,7 @@ export interface TransformDeps {
   design: Design;
   lightningcss: LightningCssLike;
   components: Record<string, ComponentSpec>;
-  /** Theme colour custom properties → their dark value. */
+  /** Theme color custom properties → their dark value. */
   darkTokens: Map<string, string>;
   options: MjmlTailwindOptions;
 }
@@ -63,7 +63,7 @@ export interface LoweredElement {
   base: Decl[];
   /** From explicit dark: classes. */
   dark: Decl[];
-  /** Theme colours' automatic dark twins. */
+  /** Theme colors' automatic dark twins. */
   autoDark: Decl[];
   /** From mobile: and max-sm: classes. */
   mobile: Decl[];

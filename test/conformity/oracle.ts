@@ -7,7 +7,7 @@ import { Body, Head, Html, render, Tailwind } from 'react-email';
 import { type CssNode, type Decl, indexOfTopLevel, parseCss, splitTopLevel } from '../../src/core/css.js';
 
 export interface OracleRule {
-  /** React Email's selector (class names sanitised by React Email). */
+  /** React Email's selector (class names sanitized by React Email). */
   selector: string;
   /** Enclosing at-rules, outermost first, as `@media (min-width:40rem)`. */
   atRules: string[];

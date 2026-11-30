@@ -1,5 +1,5 @@
 // Tailwind's output → email-safe declarations: lightningcss lowers nesting, media ranges and
-// colours; custom properties are resolved here from :root/:host, @property initial values and the
+// colors; custom properties are resolved here from :root/:host, @property initial values and the
 // element's own classes; rem becomes px; calc, color-mix and lab() are folded to hex/rgba.
 
 import { CSS_COLORS } from '../generated/css-colors.js';
@@ -17,7 +17,7 @@ import { decodeUtf8, encodeUtf8 } from './utf8.js';
 
 /**
  * IE 11: lightningcss then flattens nesting, lowers media ranges and emits hex/rgba fallbacks for
- * every modern colour. Safari 14 keeps the -webkit- twins Apple Mail needs (user-select,
+ * every modern color. Safari 14 keeps the -webkit- twins Apple Mail needs (user-select,
  * appearance, mask-image, backdrop-filter) without prefixing what it already supports.
  */
 const TARGETS = { ie: 11 << 16, safari: 14 << 16 };
@@ -90,7 +90,7 @@ export function readStylesheet(flatCss: string, candidates: Set<string>): Styles
         else if (node.name === 'supports') {
           // Tailwind's @property polyfill: covered by the @property initial values.
           if (/-webkit-hyphens|-moz-orient|margin-trim/.test(node.prelude)) continue;
-          // Opacity modifiers: the color-mix() form keeps var(--color-*), so theme colours keep
+          // Opacity modifiers: the color-mix() form keeps var(--color-*), so theme colors keep
           // their dark twin; it overrides the precomputed fallback Tailwind writes before it.
           if (/color-mix/.test(node.prelude)) walk(node.children, media, supports);
           else walk(node.children, media, [...supports, node.prelude]);
@@ -270,7 +270,7 @@ export function remToPx(value: string): string {
 const UNSAFE = /\b(?:lab|lch|oklab|oklch|color|color-mix|hwb|var)\(/i;
 
 /**
- * Folds calc(), color-mix() and modern colours for many blocks of declarations at once, with one
+ * Folds calc(), color-mix() and modern colors for many blocks of declarations at once, with one
  * lightningcss call. Keeps the email-safe (fallback) value of each property.
  */
 export function finishDeclarations(lc: LightningCssLike, blocks: Decl[][]): Decl[][] {
@@ -347,16 +347,16 @@ function normalizeUnquoted(prop: string, value: string): string {
   v = v.replace(/\b(\d{6,})(\.\d+)?px\b/g, '9999px');
   v = v.replace(
     /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+%?)\s*)?\)/gi,
-    (_m, r, g, b, a) => colour(Number(r), Number(g), Number(b), a === undefined ? 1 : parseAlpha(a)),
+    (_m, r, g, b, a) => color(Number(r), Number(g), Number(b), a === undefined ? 1 : parseAlpha(a)),
   );
   v = v.replace(/#([0-9a-f]{3,8})\b/gi, (_m, hex: string) => normalizeHex(hex));
   v = v.replace(/(^|[\s(,/-])\.(\d)/g, '$10.$2');
-  if (COLOUR_PROPS.test(prop)) v = keywordsToHex(v);
-  // Gradient colour interpolation (`to right in oklab`) is unknown to most email clients.
+  if (COLOR_PROPS.test(prop)) v = keywordsToHex(v);
+  // Gradient color interpolation (`to right in oklab`) is unknown to most email clients.
   v = v.replace(INTERPOLATION_ALONE, '$1').replace(INTERPOLATION, '');
   v = v.replace(/\bcurrentcolor\b/gi, 'currentcolor');
-  // Outlook ignores rgba(); a fully transparent colour is safer as the keyword.
-  if (COLOUR_PROPS.test(prop) && /^rgba\(0, 0, 0, 0\)$/.test(v.trim())) v = 'transparent';
+  // Outlook ignores rgba(); a fully transparent color is safer as the keyword.
+  if (COLOR_PROPS.test(prop) && /^rgba\(0, 0, 0, 0\)$/.test(v.trim())) v = 'transparent';
   // lightningcss drops default filter arguments (`invert(100%)` → `invert()`); older engines want them.
   if (/filter/.test(prop))
     v = v.replace(/\b([a-z-]+)\(\)/g, (m, fn: string) =>
@@ -377,13 +377,13 @@ const FILTER_DEFAULTS: Record<string, string> = {
   'hue-rotate': '0deg',
 };
 
-const COLOUR_PROPS = /color|background|border|outline|shadow|decoration|fill|stroke|column-rule|^mso-/;
+const COLOR_PROPS = /color|background|border|outline|shadow|decoration|fill|stroke|column-rule|^mso-/;
 const INTERP_SPACE =
   '(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?|oklab|oklch|lab|lch|hsl|hwb)(?:\\s+(?:shorter|longer|increasing|decreasing)\\s+hue)?';
 const INTERPOLATION_ALONE = new RegExp(`(-gradient\\()\\s*in\\s+${INTERP_SPACE}\\s*,\\s*`, 'gi');
 const INTERPOLATION = new RegExp(`\\s+in\\s+${INTERP_SPACE}(?=\\s*,)`, 'gi');
 
-/** lightningcss writes the shortest colour (`#ff0000` → `red`); email output uses six-digit hex. */
+/** lightningcss writes the shortest color (`#ff0000` → `red`); email output uses six-digit hex. */
 function keywordsToHex(value: string): string {
   return value.replace(/(^|[\s,(])([a-z]+)(?=$|[\s,)])/gi, (m, pre: string, word: string) => {
     const hex = CSS_COLORS[word.toLowerCase()];
@@ -422,7 +422,7 @@ function parseAlpha(a: string): number {
   return a.endsWith('%') ? Number(a.slice(0, -1)) / 100 : Number(a);
 }
 
-function colour(r: number, g: number, b: number, a: number): string {
+function color(r: number, g: number, b: number, a: number): string {
   const c = [r, g, b].map((x) => Math.max(0, Math.min(255, Math.round(x))));
   if (a >= 1) return `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
   return `rgba(${c.join(', ')}, ${trimNumber(Math.round(a * 1000) / 1000)})`;
@@ -436,7 +436,7 @@ function normalizeHex(hex: string): string {
   const full = h.length === 4 ? expand(h) : h;
   if (full.length !== 8) return `#${h}`;
   const n = (i: number) => Number.parseInt(full.slice(i, i + 2), 16);
-  return colour(n(0), n(2), n(4), n(6) / 255);
+  return color(n(0), n(2), n(4), n(6) / 255);
 }
 
 export function trimNumber(n: number): string {

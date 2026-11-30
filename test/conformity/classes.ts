@@ -137,7 +137,7 @@ export const FIXTURE_CLASSES = [
   'max-w-5xl',
   'max-w-6xl',
   'max-w-7xl',
-  // tailwind.spec.tsx, read from its expected output (class names as React Email sanitises them)
+  // tailwind.spec.tsx, read from its expected output (class names as React Email sanitizes them)
   'hover:text-sky-600',
   'md:hover:bg-gray-100',
   'md:px-10',
@@ -295,7 +295,7 @@ export const ARBITRARY_PROPERTIES = [
   'max-sm:[display:block]',
 ] as const;
 
-/** Opacity modifiers on theme colours, arbitrary colours and with arbitrary opacities. */
+/** Opacity modifiers on theme colors, arbitrary colors and with arbitrary opacities. */
 export const OPACITY_MODIFIERS = [
   'bg-red-500/50',
   'bg-black/5',

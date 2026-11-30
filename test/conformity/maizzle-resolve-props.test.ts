@@ -4,7 +4,7 @@
 // one element's declarations (`lowered()`), or straight through `resolveVars` where the case is
 // about the function itself.
 //
-// Colour values are swapped for ones with no CSS keyword (upstream uses red/blue), so these cases
+// Color values are swapped for ones with no CSS keyword (upstream uses red/blue), so these cases
 // test var resolution rather than keyword handling; keyword handling has its own cases in
 // maizzle-tailwindcss.test.ts.
 

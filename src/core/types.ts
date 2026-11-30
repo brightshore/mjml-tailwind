@@ -8,7 +8,7 @@ export interface ComponentSpec {
   defaultAttributes?: Record<string, string>;
 }
 
-/** A colour token: one value, or a light value with a dark-mode twin. */
+/** A color token: one value, or a light value with a dark-mode twin. */
 export type ThemeColor = string | { light: string; dark?: string };
 
 export interface ThemeInput {
@@ -53,11 +53,11 @@ export interface MjmlTailwindOptions {
   theme?: ThemeInput;
   /** Extra CSS appended to the Tailwind input: `@theme`, `@utility`, `@custom-variant`, `@plugin`... */
   css?: string;
-  /** Give theme colours that declare a dark value their `--dark` twin automatically. Default true. */
+  /** Give theme colors that declare a dark value their `--dark` twin automatically. Default true. */
   autoDark?: boolean;
   /** Variants that mean MJML's mobile breakpoint (480px). Default ['mobile', 'max-sm']. */
   mobileVariants?: string[];
-  /** 'tailwind' (default) keeps the full Tailwind palette; 'none' keeps only your theme colours. */
+  /** 'tailwind' (default) keeps the full Tailwind palette; 'none' keeps only your theme colors. */
   palette?: 'tailwind' | 'none';
   /** What happens to styles MJML attributes can't express. Default 'fallback' (head <mj-style>, info). */
   onUnsupported?: 'fallback' | 'warn' | 'error';
@@ -121,7 +121,7 @@ export interface LoweredClasses {
   base: Declaration[];
   /** From explicit dark: classes. */
   dark: Declaration[];
-  /** Theme colours' automatic dark twins. */
+  /** Theme colors' automatic dark twins. */
   autoDark: Declaration[];
   /** From mobile: and max-sm: classes. */
   mobile: Declaration[];
