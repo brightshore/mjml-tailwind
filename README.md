@@ -307,17 +307,17 @@ Publishing uses npm trusted publishing (OIDC) from `release.yml`, on a GitHub-ho
 
 **The first release.** npm can only set up trusted publishing on a package that already exists, and a new trusted publisher has to make its first OIDC publish within 2 days. So, shortly before merging the first version PR, a maintainer:
 
-1. Signs in with `npm login`.
+1. Signs in with `npm login`. The account needs 2FA, and the GitHub setup needs npm 11.15.0 or later.
 2. Runs:
 
    ```sh
    npx setup-npm-trusted-publish@2.3.1 mjml-tailwind --github.repo brightshore/mjml-tailwind --github.file release.yml --mfa publish
    ```
 
-   This publishes a `0.0.0` placeholder, sets up the trusted publisher for `release.yml`, and requires 2FA for any publish by hand.
+   This publishes a `0.0.0` placeholder and sets up the trusted publisher for `release.yml`. `--mfa publish` then requires 2FA for any publish by hand and disallows tokens; trusted publishing stays allowed.
 3. Merges the version PR. The workflow then publishes 0.1.0 through trusted publishing.
 
-Nothing else is published by hand.
+After the placeholder, nothing is published by hand.
 
 ## License
 
