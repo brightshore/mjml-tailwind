@@ -36,7 +36,8 @@ export async function reactEmail(classLists: readonly string[]): Promise<OracleR
     ),
   );
   const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
-  const rules = flattenRules(parseCss(decodeEntities(css)));
+  // A <style> body is raw text: entities in it reach CSS as written, so it isn't decoded.
+  const rules = flattenRules(parseCss(css));
 
   const results: OracleResult[] = classLists.map(() => ({ base: [], rules: [], className: '' }));
   for (const m of html.matchAll(/<div\s([^>]*?)\/?>/g)) {
@@ -48,9 +49,22 @@ export async function reactEmail(classLists: readonly string[]): Promise<OracleR
     result.className = attrs.get('class') ?? '';
     result.base = parseStyle(attrs.get('style') ?? '');
     const names = result.className.split(/\s+/).filter(Boolean);
-    result.rules = rules.filter((r) => names.some((n) => selectorHasClass(r.selector, n)));
+    result.rules = rulesFor(rules, names);
   }
   return results;
+}
+
+/**
+ * The rules that target one of `names`, keeping only the selector-list branches that do:
+ * `.a:hover,.b:focus` counts as `.a:hover` for an element with class `a`.
+ */
+export function rulesFor(rules: OracleRule[], names: string[]): OracleRule[] {
+  const out: OracleRule[] = [];
+  for (const r of rules) {
+    const branches = splitTopLevel(r.selector, ',').filter((b) => names.some((n) => selectorHasClass(b, n)));
+    if (branches.length) out.push({ ...r, selector: branches.map((b) => b.trim()).join(',') });
+  }
+  return out;
 }
 
 function flattenRules(nodes: CssNode[], atRules: string[] = []): OracleRule[] {

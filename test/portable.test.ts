@@ -95,3 +95,18 @@ describe('portable bundle in a JavaScript context without Node', () => {
     });
   }
 });
+
+describe('portable entry point declarations', () => {
+  it('exports installShims and the core API in the types package.json points at', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const types = readFileSync(new URL(`../${pkg.exports['./portable'].types}`, import.meta.url), 'utf8');
+    for (const name of [
+      'installShims',
+      'createMjmlTailwind',
+      'tailwindToMjml',
+      'assertNoErrors',
+      'MjmlTailwindError',
+    ])
+      expect(types).toMatch(new RegExp(`export (declare )?(function|class) ${name}\\b`));
+  });
+});

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { resolveVars } from '../src/core/lower.js';
+import { classTokens, parseCss } from '../src/core/css.js';
+import { physicalProperties, resolveVars } from '../src/core/lower.js';
 import { attrsOf, doc, render, rewrite, tw } from './helpers.js';
 
 describe('arbitrary values, modifiers and extensions', () => {
@@ -43,7 +44,7 @@ describe('arbitrary values, modifiers and extensions', () => {
     expect(attrsOf(a, 'mj-text')['font-weight']).toBe('700');
     expect(attrsOf(b, 'mj-text')['font-weight']).toBe('700');
     // Without !, the cascade decides, as in a browser: Tailwind orders font-normal after font-bold.
-    expect(attrsOf(c, 'mj-text')['font-weight']).toBeDefined();
+    expect(attrsOf(c, 'mj-text')['font-weight']).toBe('400');
   });
 
   it('builds classes from the theme input', async () => {
@@ -134,5 +135,55 @@ describe('values that stay as written', () => {
       }),
     );
     expect(diagnostics.filter((d) => d.code === 'unfolded-calc')).toHaveLength(1);
+  });
+});
+
+describe('lowering edge cases', () => {
+  it("keeps an author's @supports guard even when it mentions color-mix", async () => {
+    const css =
+      '@utility guarded { @supports not (color: color-mix(in srgb, red, blue)) { color: #123456; } }';
+    const el = (await tw({ css })).lower('guarded');
+    expect(el.base).toEqual([]);
+    expect(el.head).toEqual([
+      expect.objectContaining({
+        supports: ['not (color: color-mix(in srgb, red, blue))'],
+        declarations: [{ prop: 'color', value: '#123456', important: false }],
+      }),
+    ]);
+  });
+
+  it('leaves declaration-like text inside strings alone when lowering logical properties', () => {
+    expect(physicalProperties('.a { content: "x; padding-inline: 1px; y"; padding-inline: 2px 3px; }')).toBe(
+      '.a { content: "x; padding-inline: 1px; y"; padding-left: 2px; padding-right: 3px; }',
+    );
+  });
+
+  it('gives both edges the whole border-inline shorthand', () => {
+    expect(physicalProperties('.a { border-inline: 2px solid red; }')).toBe(
+      '.a { border-left: 2px solid red; border-right: 2px solid red; }',
+    );
+    expect(physicalProperties('.a { border-inline-width: 1px 2px; }')).toBe(
+      '.a { border-left-width: 1px; border-right-width: 2px; }',
+    );
+  });
+
+  it("uses a var()'s fallback when the variable it names is an alias to nothing", () => {
+    const vars: Record<string, string> = { '--brand': 'var(--missing)' };
+    expect(resolveVars('var(--brand, red)', (n) => vars[n])).toBe('red');
+    expect(resolveVars('var(--brand)', (n) => vars[n])).toBe('');
+  });
+
+  it('sends elliptical border radii to the head fallback whole', async () => {
+    const { mjml } = await render(
+      doc('<mj-button href="#" class="rounded-[10px_20px_30px_40px/5px]">Go</mj-button>'),
+    );
+    expect(attrsOf(mjml, 'mj-button')).not.toHaveProperty('border-radius');
+    expect(mjml).toContain('border-radius: 10px 20px 30px 40px / 5px');
+  });
+
+  it('treats only CSS whitespace as whitespace in selectors', () => {
+    expect(classTokens('.foo ').map((t) => t.name)).toEqual(['foo ']);
+    const [rule] = parseCss('.foo  { color: red }');
+    expect(rule?.type === 'rule' && rule.selector).toBe('.foo ');
   });
 });

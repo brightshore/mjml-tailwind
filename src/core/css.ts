@@ -1,6 +1,11 @@
 // A small CSS reader for the flat stylesheets lightningcss gives back: rules, at-rules and
 // declarations, with strings and comments respected. Not a general-purpose parser.
 
+/** Trims CSS whitespace only (space, tab, newline, carriage return, form feed), not U+00A0. */
+export function cssTrim(text: string): string {
+  return text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, '');
+}
+
 export interface Decl {
   prop: string;
   value: string;
@@ -46,7 +51,7 @@ function parseBlock(r: { css: string; i: number }, nested: boolean): { nodes: Cs
     }
     const start = r.i;
     const stop = scanUntil(r, ';{}');
-    const text = css.slice(start, r.i).trim();
+    const text = cssTrim(css.slice(start, r.i));
     if (stop === '{') {
       r.i++;
       const inner = parseBlock(r, true);
@@ -229,9 +234,9 @@ export function classTokens(selector: string): ClassToken[] {
     while (j < selector.length) {
       const ch = selector[j] as string;
       if (ch === '\\') {
-        const hex = /^[0-9a-fA-F]{1,6}\s?/.exec(selector.slice(j + 1, j + 8));
+        const hex = /^[0-9a-fA-F]{1,6}[ \t\n\r\f]?/.exec(selector.slice(j + 1, j + 8));
         if (hex) {
-          name += String.fromCodePoint(Number.parseInt(hex[0].trim(), 16));
+          name += String.fromCodePoint(Number.parseInt(cssTrim(hex[0]), 16));
           j += 1 + hex[0].length;
         } else {
           name += selector[j + 1] ?? '';

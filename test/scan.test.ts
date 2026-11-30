@@ -70,3 +70,19 @@ describe('markers inside quoted attribute values', () => {
     ]);
   });
 });
+
+describe('closing tags', () => {
+  it('does not end mj-text content at a closing tag that only shares its prefix', () => {
+    const result = scan(
+      '<mjml><mj-body><mj-text>a</mj-text-note><p class="x">b</p></mj-text></mj-body></mjml>',
+    );
+    expect(result.tags.map((t) => `${t.kind}:${t.name}`)).toContain('html:p');
+  });
+
+  it('runs raw <style> text to its complete closing tag', () => {
+    const result = scan(
+      '<mjml><mj-body><mj-raw><style>.a { content: "</style-note><b class=\'c\'>" }</style><p class="d">x</p></mj-raw></mj-body></mjml>',
+    );
+    expect(result.tags.filter((t) => t.kind === 'html').map((t) => t.name)).toEqual(['p']);
+  });
+});

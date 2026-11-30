@@ -6,6 +6,7 @@ import { CSS_COLORS } from '../generated/css-colors.js';
 import {
   type CssNode,
   classTokens,
+  cssTrim,
   type Decl,
   indexOfTopLevel,
   parseCss,
@@ -92,13 +93,13 @@ export function readStylesheet(flatCss: string, candidates: Set<string>): Styles
           if (/-webkit-hyphens|-moz-orient|margin-trim/.test(node.prelude)) continue;
           // Opacity modifiers: the color-mix() form keeps var(--color-*), so theme colors keep
           // their dark twin; it overrides the precomputed fallback Tailwind writes before it.
-          if (/color-mix/.test(node.prelude)) walk(node.children, media, supports);
+          if (TAILWIND_COLOR_MIX.test(node.prelude)) walk(node.children, media, supports);
           else walk(node.children, media, [...supports, node.prelude]);
         } else if (node.name === 'layer') walk(node.children, media, supports);
         else if (INERT_AT_RULES[node.name]) markInert(node.children, INERT_AT_RULES[node.name] as string);
         continue;
       }
-      const parts = splitTopLevel(node.selector, ',').map((s) => s.trim());
+      const parts = splitTopLevel(node.selector, ',').map(cssTrim);
       if (!media.length && parts.some((p) => GLOBAL_SELECTOR.test(p))) {
         // Only a universal selector applies to the element itself, so only its !important values
         // beat the element's own; :root and :host reach it by inheritance.
@@ -112,9 +113,11 @@ export function readStylesheet(flatCss: string, candidates: Set<string>): Styles
       for (const selector of parts) {
         if (GLOBAL_SELECTOR.test(selector)) continue;
         const seen = new Set<string>();
-        const tokens = classTokens(selector).filter((t) => candidates.has(t.name));
-        // `.group` in `.group-hover\:x:is(:where(.group):hover *)` is context, not the styled element.
-        const styled = tokens.some((t) => !MARKER.test(t.name));
+        const all = classTokens(selector);
+        const tokens = all.filter((t) => candidates.has(t.name));
+        // `.group` in `.group-hover\:x:is(:where(.group):hover *)` is context, not the styled element,
+        // whether or not the element it marks for is in this template.
+        const styled = all.some((t) => !MARKER.test(t.name));
         for (const token of tokens) {
           if (seen.has(token.name)) continue;
           if (styled && MARKER.test(token.name)) {
@@ -164,6 +167,9 @@ export function legacyMedia(media: string): string {
   return `(${not[1]?.toLowerCase() === 'min' ? 'max' : 'min'}-width: ${trimNumber(value)}${not[3]})`;
 }
 
+/** The feature query Tailwind wraps its color-mix() opacity form in; author queries keep theirs. */
+const TAILWIND_COLOR_MIX = /^\(\s*color\s*:\s*color-mix\(\s*in\s+lab\s*,\s*red\s*,\s*red\s*\)\s*\)$/i;
+
 /** Tailwind's marker classes (group, peer): context for group- and peer- variants, never styled. */
 const MARKER = /^(group|peer)(\/.+)?$/;
 const MARKER_REASON =
@@ -193,23 +199,37 @@ const LOGICAL =
  * properties, and lightningcss lowers them into :lang()/:dir() rules that can't be inlined.
  */
 export function physicalProperties(css: string): string {
-  return css.replace(LOGICAL, (m, pre: string, prop: string, value: string, important?: string) => {
-    const bang = important ? ' !important' : '';
-    if (prop === 'text-align') {
-      const v = value === 'start' ? 'left' : value === 'end' ? 'right' : value;
-      return `${pre}text-align: ${v}${bang}`;
-    }
-    const corner = /^border-(start|end)-(start|end)-radius$/.exec(prop);
-    if (corner) return `${pre}border-${CORNER[`${corner[1]}-${corner[2]}`]}-radius: ${value}${bang}`;
-    const parts = /^(.*?)-(inline|block)(-start|-end)?(-width|-style|-color)?$/.exec(prop);
-    if (!parts) return m;
-    const [, box, axis, edge, suffix = ''] = parts as unknown as [string, string, string, string?, string?];
-    const name = (side: string) => (box === 'inset' ? side : `${box}-${side}${suffix}`);
-    if (edge) return `${pre}${name(SIDE[`${axis}${edge}`] as string)}: ${value}${bang}`;
-    const [first = value, second = first] = splitSpaces(value);
-    const [a, b] = axis === 'inline' ? ['left', 'right'] : ['top', 'bottom'];
-    return `${pre}${name(a)}: ${first}${bang}; ${name(b)}: ${second}${bang}`;
-  });
+  // Strings and comments are masked so declaration-like text inside them is left alone.
+  const kept: string[] = [];
+  const masked = css.replace(
+    /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g,
+    (m) => `\uE001${kept.push(m) - 1}\uE001`,
+  );
+  const lowered = masked.replace(
+    LOGICAL,
+    (m, pre: string, prop: string, value: string, important?: string) => {
+      const bang = important ? ' !important' : '';
+      if (prop === 'text-align') {
+        const v = value === 'start' ? 'left' : value === 'end' ? 'right' : value;
+        return `${pre}text-align: ${v}${bang}`;
+      }
+      const corner = /^border-(start|end)-(start|end)-radius$/.exec(prop);
+      if (corner) return `${pre}border-${CORNER[`${corner[1]}-${corner[2]}`]}-radius: ${value}${bang}`;
+      const parts = /^(.*?)-(inline|block)(-start|-end)?(-width|-style|-color)?$/.exec(prop);
+      if (!parts) return m;
+      const [, box, axis, edge, suffix = ''] = parts as unknown as [string, string, string, string?, string?];
+      const name = (side: string) => (box === 'inset' ? side : `${box}-${side}${suffix}`);
+      if (edge) return `${pre}${name(SIDE[`${axis}${edge}`] as string)}: ${value}${bang}`;
+      const [a, b] = axis === 'inline' ? ['left', 'right'] : ['top', 'bottom'];
+      // `border-inline: 2px solid red` sets both edges to the whole value; only the width, style,
+      // color and box properties take one value per edge.
+      if (box === 'border' && !suffix)
+        return `${pre}${name(a)}: ${value}${bang}; ${name(b)}: ${value}${bang}`;
+      const [first = value, second = first] = splitSpaces(value);
+      return `${pre}${name(a)}: ${first}${bang}; ${name(b)}: ${second}${bang}`;
+    },
+  );
+  return lowered.replace(/\uE001(\d+)\uE001/g, (_m, n: string) => kept[Number(n)] as string);
 }
 
 export type VarLookup = (name: string) => string | undefined;
@@ -231,6 +251,8 @@ export function resolveVars(value: string, lookup: VarLookup, seen: Set<string> 
     let replacement: string;
     if (found !== undefined && found.trim() !== 'initial') {
       replacement = resolveVars(found, lookup, new Set([...seen, name]));
+      // An alias to a variable that doesn't exist is invalid, so this var()'s own fallback applies.
+      if (replacement === '' && fallback !== undefined) replacement = resolveVars(fallback, lookup, seen);
     } else if (fallback !== undefined) {
       replacement = resolveVars(fallback, lookup, seen);
     } else replacement = '';

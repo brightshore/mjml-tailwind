@@ -132,6 +132,16 @@ const GAMUT: Map<string, string> = (() => {
   return map;
 })();
 
+/** Color names → hex, outside quoted strings and url(): `content: "red"` is text, not a color. */
+export function namedColorsToHex(value: string): string {
+  return value
+    .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^)]*\))/)
+    .map((part, i) =>
+      i % 2 ? part : part.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLORS[name] ?? m),
+    )
+    .join('');
+}
+
 function canonicalHex(value: string): string | undefined {
   const named = NAMED_COLORS[value.toLowerCase()];
   if (named) return named;
@@ -276,7 +286,7 @@ const LOGICAL_CORNER: Record<string, string> = {
 };
 
 /** Logical property → physical ones (left-to-right): `padding-inline` → left and right. */
-function physical(d: Decl): Decl[] {
+export function physical(d: Decl): Decl[] {
   const corner = /^border-(start|end)-(start|end)-radius$/.exec(d.prop);
   if (corner) return [{ ...d, prop: `border-${LOGICAL_CORNER[`${corner[1]}-${corner[2]}`]}-radius` }];
   const m =
@@ -287,8 +297,14 @@ function physical(d: Decl): Decl[] {
   const [, box, axis, edge, part = ''] = m as unknown as [string, string, string, string?, string?];
   const name = (side: string) => (box === 'inset' ? side : `${box}-${side}${part}`);
   if (edge) return [{ ...d, prop: name(LOGICAL_SIDE[`${axis}${edge}`] as string) }];
-  const [first = d.value, second = first] = spaces(d.value);
   const [a, b] = axis === 'inline' ? ['left', 'right'] : ['top', 'bottom'];
+  // `border-inline: 1px solid red` is the whole border on both edges, not one value per edge.
+  if (box === 'border' && !part)
+    return [
+      { ...d, prop: name(a as string) },
+      { ...d, prop: name(b as string) },
+    ];
+  const [first = d.value, second = first] = spaces(d.value);
   return [
     { ...d, prop: name(a as string), value: first },
     { ...d, prop: name(b as string), value: second },
@@ -296,7 +312,7 @@ function physical(d: Decl): Decl[] {
 }
 
 /** A shorthand → the longhands it sets. Unknown properties pass through. */
-function longhands(d: Decl): Decl[] {
+export function longhands(d: Decl): Decl[] {
   const at = (prop: string, value: string): Decl => ({ ...d, prop, value });
   if (d.prop === 'padding' || d.prop === 'margin')
     return fourSides(d.value).map((v, i) => at(`${d.prop}-${SIDES[i]}`, v));
@@ -308,16 +324,19 @@ function longhands(d: Decl): Decl[] {
   const border = /^(border|outline)(?:-(top|right|bottom|left))?$/.exec(d.prop);
   if (border) {
     const sides = border[1] === 'outline' ? [''] : border[2] ? [`-${border[2]}`] : SIDES.map((x) => `-${x}`);
-    const out: Decl[] = [];
+    // A shorthand sets all three parts: those it leaves out go back to their initial values.
+    const parts: Record<string, string> = { width: 'medium', style: 'none', color: 'currentcolor' };
     for (const token of spaces(d.value)) {
       const kind = BORDER_STYLES.test(token)
         ? 'style'
         : /^-?[\d.]/.test(token) || /^(thin|medium|thick)$/.test(token)
           ? 'width'
           : 'color';
-      for (const side of sides) out.push(at(`${border[1]}${side}-${kind}`, token));
+      parts[kind] = token;
     }
-    return out;
+    return sides.flatMap((side) =>
+      Object.entries(parts).map(([kind, value]) => at(`${border[1]}${side}-${kind}`, value)),
+    );
   }
   return [d];
 }
@@ -412,8 +431,8 @@ export const NORMALIZATION_RULES: NormalizationRule[] = [
     description: 'A CSS color name (`red`) and its hex (`#ff0000`) are the same color.',
     reason:
       'lightningcss writes the shortest form of a color, which for a few is its name; email clients all know the CSS named colors.',
-    ours: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLORS[name] ?? m)),
-    theirs: mapValues((v) => v.replace(/\b([a-z]+)\b/g, (m, name: string) => NAMED_COLORS[name] ?? m)),
+    ours: mapValues(namedColorsToHex),
+    theirs: mapValues(namedColorsToHex),
   },
   {
     id: 'hsl-to-hex',
@@ -704,6 +723,17 @@ export const CLASS_EXCEPTIONS: ClassException[] = [
     ours: [],
     theirs: [theirs],
   })),
+  {
+    classes: 'group',
+    context: 'variant',
+    reason:
+      'A marker class: these rules style other elements (group-hover: descendants), never the element marked `group`. We give it a warning and write nothing for it; React Email counts every rule whose selector mentions the class.',
+    ours: [],
+    theirs: [
+      '(hover:hover) & min:768 :is(:where(&):hover .md_group-hover_underline): text-decoration:underline',
+      '(hover:hover) :is(:where(&):hover .group-hover_underline): text-decoration:underline',
+    ],
+  },
   {
     classes: 'leading-7 text-xl',
     context: 'base',

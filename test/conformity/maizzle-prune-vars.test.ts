@@ -32,7 +32,7 @@ const css = `
 .pv-regular { color: #123456; font-size: 16px; margin: 10px }
 .pv-layer { color: var(--layer-used) }
 .pv-fallback { color: var(--used, #0000ff) }
-.pv-circular { color: #123456 }
+.pv-circular { color: #123456; background-color: var(--cyc-a) }
 .pv-shorthand { margin: var(--gap) 0 var(--gap) 0 }
 .pv-repeat { padding: var(--s) var(--s) }
 `;

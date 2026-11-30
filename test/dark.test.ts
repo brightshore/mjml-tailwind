@@ -83,3 +83,19 @@ describe('dark mode', () => {
     expect(html).toContain('.mjtw-1 > div { font-weight: 700 !important; }');
   });
 });
+
+describe('automatic dark twins and the cascade', () => {
+  it('gives no dark twin to a theme color another class overrides', async () => {
+    const { mjml } = await render(doc('<mj-text class="text-primary !text-[#111111]">Hi</mj-text>'), {
+      theme,
+    });
+    expect(attrsOf(mjml, 'mj-text')).toEqual({ color: '#111111' });
+  });
+
+  it('still gives the winning theme color its twin', async () => {
+    const { mjml } = await render(doc('<mj-text class="text-[#111111] !text-primary">Hi</mj-text>'), {
+      theme,
+    });
+    expect(attrsOf(mjml, 'mj-text')).toEqual({ color: '#2563eb', 'color--dark': '#60a5fa' });
+  });
+});

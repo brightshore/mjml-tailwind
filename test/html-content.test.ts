@@ -108,3 +108,15 @@ describe('quotes in generated attribute values', () => {
     expect(mjml).toContain(`<span style='font-family: &#39;Open Sans&#39;, Arial; color:red'>x</span>`);
   });
 });
+
+describe("the author's text in merged attributes", () => {
+  it('keeps the spacing of an existing style and css-class', async () => {
+    const { mjml } = await rewrite(
+      doc(
+        '<mj-text css-class="intro " class="hover:underline"><p style="  color: red;  " class="font-bold">x</p></mj-text>',
+      ),
+    );
+    expect(mjml).toContain('<mj-text css-class="intro mjtw-1">');
+    expect(mjml).toContain('<p style="font-weight: 700;   color: red;  ">x</p>');
+  });
+});

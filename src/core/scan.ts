@@ -70,18 +70,14 @@ export function scanMjml(source: string, isEndingTag: (name: string) => boolean)
 
   /** Scans HTML inside an ending tag until `</closeName`, recording start tags. */
   const scanContent = (component: string, from: number, html: boolean): number => {
-    const closeRe = new RegExp(`</${component}\\s*>`, 'ig');
+    // Only the complete closing tag ends the content: `</mj-text-note>` doesn't close mj-text.
+    const closeRe = new RegExp(`</${escapeRegExp(component)}\\s*>`, 'iy');
     let j = from;
     while (j < source.length) {
       if (source[j] === '<') {
-        if (
-          source.startsWith(`</${component}`, j) ||
-          source.slice(j, j + component.length + 2).toLowerCase() === `</${component}`
-        ) {
-          closeRe.lastIndex = j;
-          const m = closeRe.exec(source);
-          return m && m.index === j ? j + m[0].length : j + component.length + 2;
-        }
+        closeRe.lastIndex = j;
+        const closing = closeRe.exec(source);
+        if (closing) return j + closing[0].length;
         const skipped = skipComment(j);
         if (skipped !== null) {
           j = skipped;
@@ -94,8 +90,11 @@ export function scanMjml(source: string, isEndingTag: (name: string) => boolean)
             if (tag.attrs.some((a) => a.name.toLowerCase() === 'class')) result.tags.push(tag);
             j = tag.end;
             if (!tag.selfClosing && RAW_HTML.has(tag.name.toLowerCase())) {
-              const close = source.toLowerCase().indexOf(`</${tag.name.toLowerCase()}`, j);
-              j = close < 0 ? source.length : close;
+              // Raw text runs to the complete closing tag, matched in the original source.
+              const end = new RegExp(`</${escapeRegExp(tag.name)}[\\s/>]`, 'ig');
+              end.lastIndex = j;
+              const close = end.exec(source);
+              j = close ? close.index : source.length;
             }
             continue;
           }
@@ -249,6 +248,10 @@ export function scanMjml(source: string, isEndingTag: (name: string) => boolean)
     }
   }
   return result;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** 1-based line and column of each offset, by binary search over line starts. */

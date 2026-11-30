@@ -37,7 +37,7 @@ export default defineConfig([
     globalName: 'MjmlTailwind',
     platform: 'neutral',
     target: 'es2022',
-    dts: false,
+    dts: true,
     clean: false,
     deps: { alwaysBundle: [/.*/] },
     plugins: [tailwindStylesheets],

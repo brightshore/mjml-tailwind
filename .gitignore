@@ -1,4 +1,5 @@
 node_modules/
+!test/fixtures/packages/node_modules/
 dist/
 coverage/
 *.log

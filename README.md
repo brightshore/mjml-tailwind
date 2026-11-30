@@ -153,7 +153,14 @@ Some styles have no MJML attribute: `hover:`, `focus:` and other pseudo-classes,
 
 ### What is never touched
 
-Only `class` attributes are rewritten, and head styles and `support-dark-mode` are added. Every other byte of the template passes through as written: text, comments, other attributes, whitespace, and template markers such as `{{ }}`, `{{#each}}`, `{% %}` and `<mj-raw>{{#if}}</mj-raw>`. There is no HTML parser re-serializing your markup.
+The rewrite changes only what the classes require:
+
+- the `class` attribute itself, replaced by MJML attributes or `style`;
+- an MJML attribute you also wrote, when a class sets it (`class-overrides-attribute` warns you);
+- an existing `style` or `css-class`, which gets the generated text added, with your own text kept as written;
+- head styles in `<mj-head>`, and `support-dark-mode` on `<mjml>`.
+
+Everything else passes through byte for byte: text, comments, unrelated attributes, whitespace, and template markers such as `{{ }}`, `{{#each}}`, `{% %}` and `<mj-raw>{{#if}}</mj-raw>`, including markers inside attributes the rewrite touches. There is no HTML parser re-serializing your markup.
 
 ## Supported and not supported
 

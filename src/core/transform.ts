@@ -222,7 +222,13 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
       for (const m of [base.attrs, dark.attrs, mobile.attrs]) for (const [k, v] of m) newAttrs.set(k, v);
       if (dark.attrs.size) usesDark = true;
       if (el.tag.inAttributes) {
-        const left = [...base.leftovers, ...dark.leftovers, ...mobile.leftovers];
+        // Defaults have no element for a head rule, so head-only styles (hover:...) are reported too.
+        const left = [
+          ...base.leftovers,
+          ...dark.leftovers,
+          ...mobile.leftovers,
+          ...b.head.flatMap((h) => h.decls),
+        ];
         if (left.length) reportUnsupported(el, left);
       } else if (NO_CSS_CLASS.has(name)) {
         const left = [
@@ -245,9 +251,13 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
       const existing = el.tag.attrs.find((a) => a.name.toLowerCase() === 'style');
       if (style) {
         if (existing) {
-          const rest = existing.value.trim();
+          // The author's text is kept as written; trimming only decides whether a separator is needed.
+          const rest = existing.value;
           edits.push(
-            setAttributeValue(source, existing, { generated: style, after: rest ? `; ${rest}` : '' }),
+            setAttributeValue(source, existing, {
+              generated: style,
+              after: rest.trim() ? `; ${rest}` : rest,
+            }),
           );
         } else newAttrs.set('style', style);
       }
@@ -277,7 +287,11 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
         if (existing)
           edits.push(
             setAttributeValue(source, existing, {
-              before: existing.value.trim() ? `${existing.value.trimEnd()} ` : '',
+              before: !existing.value.trim()
+                ? existing.value
+                : /\s$/.test(existing.value)
+                  ? existing.value
+                  : `${existing.value} `,
               generated,
             }),
           );
@@ -449,16 +463,14 @@ export function lowerElements(
           .filter((d) => d.value !== ''),
       );
 
+    // Automatic dark twins compare the declarations that win the cascade in each mode, so a
+    // theme color overridden by another class (or !important) gets no dark override.
     const autoDarkDecls: Decl[] = [];
     if (autoDark) {
-      const light = lookupWith(null, false);
-      const dark = lookupWith(null, true);
-      for (const r of byContext.base)
-        for (const d of r.decls) {
-          if (d.prop.startsWith('--')) continue;
-          const value = resolveVars(d.value, dark);
-          if (value !== '' && value !== resolveVars(d.value, light)) autoDarkDecls.push({ ...d, value });
-        }
+      const lightWinners = winners(resolve(byContext.base, lookupWith(null, false)));
+      const darkWinners = winners(resolve(byContext.base, lookupWith(null, true)));
+      for (const [prop, d] of darkWinners)
+        if (lightWinners.get(prop)?.value !== d.value) autoDarkDecls.push(d);
     }
     indices.push({
       base: addBlock(resolve(byContext.base, lookupWith(null, false))),
@@ -487,6 +499,16 @@ export function lowerElements(
 
 const CALC = /\bcalc\(/;
 
+/** The declaration that wins for each property: the last, with !important beating normal ones. */
+function winners(decls: Decl[]): Map<string, Decl> {
+  const out = new Map<string, Decl>();
+  for (const d of decls) {
+    if (out.get(d.prop)?.important && !d.important) continue;
+    out.set(d.prop, d);
+  }
+  return out;
+}
+
 function allDecls(el: LoweredElement): Decl[] {
   return [...el.base, ...el.dark, ...el.autoDark, ...el.mobile, ...el.head.flatMap((h) => h.decls)];
 }
@@ -502,21 +524,29 @@ function contextOf(rule: ClassRule): Context {
   if (!exact) return 'head';
   if (!rule.media.length) return 'base';
   if (rule.media.length === 1) {
-    if (isDark(rule.media[0] as string)) return 'dark';
+    if (isDarkOnly(rule.media[0] as string)) return 'dark';
     if (isMobile(rule.media[0] as string)) return 'mobile';
   }
   return 'head';
 }
 
+/** Any query that involves dark mode: dark theme values apply to its custom properties. */
 function isDark(media: string): boolean {
   return /prefers-color-scheme\s*:\s*dark/i.test(media);
+}
+
+/** Exactly `(prefers-color-scheme: dark)`: what --dark attributes can express. */
+function isDarkOnly(media: string): boolean {
+  return /^\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i.test(media.trim());
 }
 
 /** Tailwind's `max-sm:` (`not (min-width: 480px)`) and the `mobile:` custom variant. */
 export function isMobile(media: string): boolean {
   const m = media.trim();
   const max = /^\(\s*max-width\s*:\s*([\d.]+)px\s*\)$/i.exec(m);
-  if (max) return Number(max[1]) >= MOBILE_BREAKPOINT - 1 && Number(max[1]) < MOBILE_BREAKPOINT;
+  // 479px is the mobile: variant and MJML's own --responsive bound; 479.98px is Tailwind's max-sm.
+  // Any other bound is the author's, and keeps its own value in a head rule.
+  if (max) return Number(max[1]) === MOBILE_BREAKPOINT - 1 || Number(max[1]) === MOBILE_BREAKPOINT - 0.02;
   const not = /^not\s*\(\s*min-width\s*:\s*([\d.]+)px\s*\)$/i.exec(m);
   if (not) return Number(not[1]) === MOBILE_BREAKPOINT;
   return false;
@@ -525,7 +555,7 @@ export function isMobile(media: string): boolean {
 function headMedia(media: string[]): string[] {
   return media
     .filter((m) => !/^\(\s*hover\s*:\s*hover\s*\)$/i.test(m))
-    .map((m) => (isDark(m) ? DARK_MEDIA : isMobile(m) ? mobileMedia() : m));
+    .map((m) => (isDarkOnly(m) ? DARK_MEDIA : isMobile(m) ? mobileMedia() : m));
 }
 
 function classOffset(value: string, cls: string): number {

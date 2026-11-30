@@ -2,7 +2,7 @@
 // outer cell, so each rule aims at the element that actually shows the style (spike C showed rules
 // on the outer cell lose to MJML's own inline styles).
 
-import { classTokens, type Decl, serializeDecls } from './css.js';
+import { classTokens, type Decl, serializeDecls, splitTopLevel } from './css.js';
 import { MOBILE_BREAKPOINT } from './theme.js';
 
 /** Selector, relative to the css-class, of the element a component's styles belong on. */
@@ -49,10 +49,24 @@ export function mobileMedia(): string {
 
 export const DARK_MEDIA = '(prefers-color-scheme: dark)';
 
-/** Joins stacked media queries with `and`, keeping a media type (`only screen`) at the front. */
+/**
+ * Joins stacked media queries with `and`, keeping a media type (`only screen`) at the front. A
+ * query list distributes: `A, B` inside `C` is `A and C, B and C`, so the intersection holds.
+ */
 export function joinMedia(media: string[]): string {
+  let combos: string[][] = [[]];
+  for (const m of media) {
+    const options = splitTopLevel(m, ',')
+      .map((q) => q.trim())
+      .filter(Boolean);
+    combos = combos.flatMap((combo) => options.map((q) => [...combo, q]));
+  }
+  return combos.map(joinQuery).join(', ');
+}
+
+function joinQuery(queries: string[]): string {
   let typed = false;
-  const conditions = media.map((m) => {
+  const conditions = queries.map((m) => {
     const t = /^only\s+screen\s+and\s+/i.exec(m);
     if (t) typed = true;
     return t ? m.slice(t[0].length) : m;
@@ -60,19 +74,21 @@ export function joinMedia(media: string[]): string {
   return `${typed ? 'only screen and ' : ''}${conditions.join(' and ')}`;
 }
 
-/** Head CSS for a list of rules, grouped by media in first-seen order. */
+/** Head CSS for a list of rules, in order. */
 export function renderRules(rules: HeadRule[], important: boolean): string {
-  const groups = new Map<string, { media: string; supports: string[]; rules: HeadRule[] }>();
+  // Only adjacent rules with the same conditions share a wrapper: regrouping rules further apart
+  // would reorder them and change which one wins where both conditions match.
+  const groups: { key: string; media: string; supports: string[]; rules: HeadRule[] }[] = [];
   for (const r of rules) {
     const media = joinMedia(r.media);
     const supports = r.supports ?? [];
     const key = JSON.stringify([supports, media]);
-    const group = groups.get(key);
-    if (group) group.rules.push(r);
-    else groups.set(key, { media, supports, rules: [r] });
+    const last = groups.at(-1);
+    if (last?.key === key) last.rules.push(r);
+    else groups.push({ key, media, supports, rules: [r] });
   }
   const out: string[] = [];
-  for (const { media, supports, rules: list } of groups.values()) {
+  for (const { media, supports, rules: list } of groups) {
     let lines = list.map((r) => `${r.selector} { ${serializeDecls(r.decls, important)} }`);
     const wrappers = [...supports.map((c) => `@supports ${c}`), ...(media ? [`@media ${media}`] : [])];
     for (const at of wrappers.reverse()) lines = [`${at} {`, ...lines.map((l) => `  ${l}`), '}'];

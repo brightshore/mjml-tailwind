@@ -35,7 +35,7 @@
       "default": "./dist/core.mjs"
     },
     "./portable": {
-      "types": "./dist/core.d.mts",
+      "types": "./dist/portable.d.ts",
       "default": "./dist/portable.js"
     },
     "./package.json": "./package.json",

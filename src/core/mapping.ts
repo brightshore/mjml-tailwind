@@ -3,7 +3,7 @@
 
 import { MJML_COLOR_NAMES } from '../generated/mjml-attributes.js';
 import type { Decl } from './css.js';
-import { splitSpaces } from './css.js';
+import { indexOfTopLevel, splitSpaces } from './css.js';
 import type { ComponentSpec } from './types.js';
 
 /** `p-*` on these is their inner padding; elsewhere it is MJML's `padding`. */
@@ -203,6 +203,8 @@ export function mapDeclarations(decls: Decl[], ctx: MapContext): MapResult {
       take(`border-${c}-radius`),
     );
     if (all === undefined && corners.every((c) => c === undefined)) return;
+    // Elliptical radii (`10px 20px / 5px`) have no MJML attribute; they go to the head fallback.
+    if ([all, ...corners].some((v) => v !== undefined && indexOfTopLevel(v, '/') >= 0)) return;
     const base = expandSides(all ?? ctx.base.get('border-radius') ?? '0');
     const value = collapseSides(corners.map((c, i) => c ?? (base[i] as string)));
     const attr = allowed('border-radius') ? 'border-radius' : 'container-border-radius';

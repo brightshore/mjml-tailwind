@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { joinMedia, renderRules } from '../src/core/fallback.js';
 import { attrsOf, doc, render, rewrite } from './helpers.js';
 
 describe('head-style fallbacks', () => {
@@ -91,5 +92,47 @@ describe('head rule conditions and names', () => {
     expect(mjml).toContain('.mjtw-3 > div:hover');
     expect(mjml).not.toMatch(/\.mjtw-1\b/);
     expect(mjml.match(/\.mjtw-2\b/g)).toHaveLength(1);
+  });
+});
+
+describe('head rule order and conditions', () => {
+  it('distributes a media query list over a stacked query', () => {
+    expect(joinMedia(['(min-width: 600px), (orientation: landscape)', '(min-height: 500px)'])).toBe(
+      '(min-width: 600px) and (min-height: 500px), (orientation: landscape) and (min-height: 500px)',
+    );
+  });
+
+  it('keeps rules in source order, grouping only adjacent ones', () => {
+    const rule = (media: string, color: string) => ({
+      selector: '.x',
+      media: [media],
+      decls: [{ prop: 'color', value: color, important: false }],
+    });
+    expect(renderRules([rule('(a)', 'red'), rule('(b)', 'blue'), rule('(a)', 'green')], false)).toBe(
+      '@media (a) {\n  .x { color: red; }\n}\n@media (b) {\n  .x { color: blue; }\n}\n@media (a) {\n  .x { color: green; }\n}',
+    );
+  });
+
+  it('keeps the whole condition of a compound dark query', async () => {
+    const css = '@custom-variant darkwide (@media (prefers-color-scheme: dark) and (min-width: 768px));';
+    const { mjml } = await render(doc('<mj-text class="darkwide:text-white">x</mj-text>'), { css });
+    expect(mjml).not.toContain('color--dark');
+    expect(mjml).toContain(
+      '@media (prefers-color-scheme: dark) and (min-width: 768px) {\n  .mjtw-1 > div { color: #ffffff !important; }\n}',
+    );
+  });
+
+  it("keeps an author's own viewport bound instead of MJML's mobile one", async () => {
+    const css = '@custom-variant small (@media (max-width: 479.5px));';
+    const { mjml } = await render(doc('<mj-text class="small:text-center">x</mj-text>'), { css });
+    expect(mjml).not.toContain('align--responsive');
+    expect(mjml).toContain('@media (max-width: 479.5px) {');
+  });
+
+  it('reports head-only styles on mj-attributes defaults', async () => {
+    const { diagnostics } = await rewrite(
+      doc('<mj-text>x</mj-text>', '<mj-attributes><mj-text class="hover:text-red-500" /></mj-attributes>'),
+    );
+    expect(diagnostics).toEqual([expect.objectContaining({ code: 'unsupported-on-tag', tag: 'mj-text' })]);
   });
 });

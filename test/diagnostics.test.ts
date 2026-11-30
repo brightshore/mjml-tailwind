@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertNoErrors, formatDiagnostic, MjmlTailwindError } from '../src/index.js';
+import { assertNoErrors, createMjmlTailwind, formatDiagnostic, MjmlTailwindError } from '../src/index.js';
 import { doc, render, rewrite } from './helpers.js';
 
 describe('diagnostics', () => {
@@ -149,5 +149,17 @@ describe('author text in rewritten attributes', () => {
     expect(mjml).toContain(`<mj-text css-class="{{ pick "a" }} mjtw-1">`);
     expect(mjml).toContain(`<p style="font-weight: 700; color: {{ c "x" }}">x</p>`);
     expect(mjml).toContain(`<p style='content: "don&#39;t"; margin: {{ m 'y' }}'>y</p>`);
+  });
+});
+
+describe('marker classes across templates', () => {
+  it('never lets group own a group-hover rule left in the build by an earlier template', async () => {
+    const instance = await createMjmlTailwind({ filename: 'marker-across-templates.mjml' });
+    await instance.transform(doc('<mj-text class="group-hover:underline">a</mj-text>'));
+    const { mjml, diagnostics } = await instance.transform(doc('<mj-text class="group">b</mj-text>'));
+    expect(diagnostics.map((d) => [d.severity, d.code, d.className])).toEqual([
+      ['warning', 'unsupported-on-tag', 'group'],
+    ]);
+    expect(mjml).not.toContain('<mj-style');
   });
 });
