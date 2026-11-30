@@ -238,14 +238,20 @@ export function resolveVars(value: string, lookup: VarLookup, seen: Set<string> 
     i = close < 0 ? value.length : close + 1;
   }
   out += value.slice(i);
-  // An empty var() in a list leaves stray separators behind: `, , x` → `x`.
-  return out
+  // An empty var() in a list leaves stray separators behind: `, , x` → `x`. Quoted strings are
+  // masked first so their text (`'a  b'`, `',,'`) comes through as written.
+  const strings: string[] = [];
+  const masked = out.replace(STRING, (m) => `\uE000${strings.push(m) - 1}\uE000`);
+  return masked
     .replace(/(^|,)\s*(?=,|$)/g, '$1')
     .replace(/^\s*,\s*|\s*,\s*$/g, '')
     .replace(/,\s*,/g, ',')
     .replace(/\s{2,}/g, ' ')
-    .trim();
+    .trim()
+    .replace(/\uE000(\d+)\uE000/g, (_m, n: string) => strings[Number(n)] as string);
 }
+
+const STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
 /** Next `var(` at or after `from` that is not inside a string. */
 function indexOfVar(value: string, from: number): number {

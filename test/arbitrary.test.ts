@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { resolveVars } from '../src/core/lower.js';
 import { attrsOf, doc, render, tw } from './helpers.js';
 
 describe('arbitrary values, modifiers and extensions', () => {
@@ -93,5 +94,21 @@ describe('vendor prefixes', () => {
     const base = (classes: string) => Object.fromEntries(t.lower(classes).base.map((d) => [d.prop, d.value]));
     expect(base('select-none')).toEqual({ '-webkit-user-select': 'none', 'user-select': 'none' });
     expect(base('hyphens-auto')).toEqual({ '-webkit-hyphens': 'auto', hyphens: 'auto' });
+  });
+});
+
+describe('quoted strings', () => {
+  it('resolveVars leaves the text of quoted strings alone while it cleans up separators', () => {
+    expect(resolveVars("'a  b'", () => undefined)).toBe("'a  b'");
+    expect(resolveVars("',,'", () => undefined)).toBe("',,'");
+    // An empty var() still leaves no stray separators outside the string.
+    expect(resolveVars("var(--gone), 'x,  y'", () => undefined)).toBe("'x,  y'");
+  });
+
+  it('keeps arbitrary content strings as written', async () => {
+    const t = await tw();
+    const content = (classes: string) => t.lower(classes).base.find((d) => d.prop === 'content')?.value;
+    expect(content("content-['a__b']")).toMatch(/^(['"])a {2}b\1$/);
+    expect(content("content-[',,']")).toMatch(/^(['"]),,\1$/);
   });
 });
