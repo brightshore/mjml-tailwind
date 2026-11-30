@@ -305,6 +305,10 @@ Releases are made by [shiprig](https://rigsmith.dev/shiprig/) through `.github/w
 
 Publishing uses npm trusted publishing (OIDC) from `release.yml`, on a GitHub-hosted runner, with provenance. There are no npm tokens: npm trusts that workflow file, so keep its name.
 
+**The first release.** A trusted publisher is set up in the package's settings on npmjs.com.
+- If npm lets you add one before the package exists, add it for `.github/workflows/release.yml`, then merge the first version PR.
+- If it doesn't, a maintainer publishes the first version once by hand from the merged release commit (`npm publish --provenance=false`), then adds the trusted publisher. From then on every release comes from the workflow. shiprig's publish is idempotent, so the workflow won't publish that version again. Check its first run's summary for the tag and GitHub release, and create them by hand if it skipped them.
+
 ## License
 
 MIT
