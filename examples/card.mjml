@@ -1,0 +1,27 @@
+<mjml>
+  <mj-head>
+    <mj-title>Weekly digest</mj-title>
+  </mj-head>
+  <mj-body class="bg-canvas">
+    <mj-section class="pt-10 pb-4 mobile:pt-4">
+      <mj-column class="bg-paper rounded-xl border border-gray-200 dark:border-gray-700">
+        <mj-image
+          src="https://placehold.co/560x240/0a7c5c/ffffff?text=Hello"
+          alt=""
+          class="rounded-t-xl m-0"
+        />
+        <mj-text class="font-body text-2xl font-bold text-ink mx-6 mt-6 mb-0 max-sm:text-xl">
+          A calmer inbox, one week at a time
+        </mj-text>
+        <mj-text class="font-body text-base text-muted mx-6 my-3 [mso-line-height-rule:exactly]">
+          <p class="m-0">Here is what changed in the projects you follow.</p>
+          <p class="mt-3 mb-0">Read the summary, or <a href="{{ settingsUrl }}" class="text-brand underline hover:no-underline">change how often we write</a>.</p>
+        </mj-text>
+        <mj-divider class="border-gray-200 border-t mx-6" />
+        <mj-button href="{{ digestUrl }}" class="bg-brand text-white font-body rounded-full px-8 py-3 mb-6 mx-auto mobile:px-6">
+          Read the digest
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

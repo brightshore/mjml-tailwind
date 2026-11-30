@@ -1,0 +1,41 @@
+name: Release
+
+# shiprig-action keeps a version PR open while changesets are pending; merging it publishes to
+# npm, pushes the v<version> tag and creates the GitHub release.
+#
+# npm trusted publishing (OIDC): no npm token. The trusted publisher on npm points at this file,
+# .github/workflows/release.yml, so keep the name. npm accepts provenance only from GitHub-hosted
+# runners, so this job stays on ubuntu-latest.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # publish by hand: a first release, or a retry
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # version commits, tags, GitHub releases
+      pull-requests: write # the version PR
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Node 24 ships npm 11.5.1 or later, which trusted publishing needs.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install shiprig
+        run: npm install -g @rigsmith/shiprig@1.29.0
+
+      - uses: rigsmith/shiprig-action@v0
+        with:
+          publish-script: shiprig publish --yes

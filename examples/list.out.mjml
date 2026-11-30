@@ -1,0 +1,38 @@
+<mjml support-dark-mode="true">
+<mj-head>
+<mj-style>
+@media (prefers-color-scheme: dark) {
+  .mjtw-1 { background-color: #1e2939 !important; }
+  .mjtw-2 { color: #f3f4f6 !important; }
+}
+</mj-style>
+</mj-head>
+  <mj-body background-color="#f3f4f6" background-color--dark="#111827">
+    <mj-section padding="24px 16px" background-color="#ffffff" background-color--dark="#1f2937">
+      <mj-column>
+        <mj-text color="#111827" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20px" font-weight="700" line-height="140%" color--dark="#f3f4f6">Your order</mj-text>
+        <mj-table color="#111827" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14px" line-height="142.86%" color--dark="#f3f4f6">
+          <tr class="mjtw-1" style="background-color: #f3f4f6">
+            <th style="text-align: left; padding: 8px">Item</th>
+            <th style="text-align: right; padding: 8px">Price</th>
+          </tr>
+          {{#each items}}
+          <tr>
+            <td style="border-color: #e5e7eb; border-bottom-style: solid; border-bottom-width: 1px; padding: 8px">{{ this.name }}</td>
+            <td style="text-align: right; border-color: #e5e7eb; border-bottom-style: solid; border-bottom-width: 1px; padding: 8px">{{ this.price }}</td>
+          </tr>
+          {{/each}}
+        </mj-table>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{#each notes}}</mj-raw>
+    <mj-section padding-right="16px" padding-left="16px" background-color="#ffffff" background-color--dark="#1f2937">
+      <mj-column>
+        <mj-text padding-top="4px" padding-bottom="4px" color="#6b7280" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14px" line-height="142.86%" color--dark="#9ca3af">
+          <span class="mjtw-2" style="color: #111827; font-weight: 600">{{ this.title }}:</span> {{ this.body }}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{/each}}</mj-raw>
+  </mj-body>
+</mjml>
