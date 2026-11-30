@@ -44,12 +44,16 @@ function findPackage(name: string, base: string): string | undefined {
   }
 }
 
-/** A package.json `exports` target for these conditions, in the order the package lists them. */
-function exportTarget(target: unknown, conditions: readonly string[]): string | undefined {
-  if (typeof target === 'string') return target;
+/**
+ * A package.json `exports` target for these conditions, in the order the package lists them. A
+ * bare path outside any condition is the default target, so it only counts when `default` is asked
+ * for.
+ */
+function exportTarget(target: unknown, conditions: readonly string[], matched = false): string | undefined {
+  if (typeof target === 'string') return matched || conditions.includes('default') ? target : undefined;
   if (Array.isArray(target)) {
     for (const t of target) {
-      const found = exportTarget(t, conditions);
+      const found = exportTarget(t, conditions, matched);
       if (found) return found;
     }
     return undefined;
@@ -57,7 +61,7 @@ function exportTarget(target: unknown, conditions: readonly string[]): string | 
   if (target && typeof target === 'object') {
     for (const [key, value] of Object.entries(target)) {
       if (!conditions.includes(key)) continue;
-      const found = exportTarget(value, conditions);
+      const found = exportTarget(value, conditions, true);
       if (found) return found;
     }
   }
@@ -86,7 +90,6 @@ function resolveExports(
   return undefined;
 }
 
-const STYLE_CONDITIONS = [['style'], ['default']] as const;
 const MODULE_CONDITIONS = ['import', 'node', 'default'] as const;
 
 /**
@@ -107,11 +110,12 @@ function resolveFrom(id: string, base: string, style: boolean): string {
       style?: string;
     };
     if (style) {
-      for (const conditions of STYLE_CONDITIONS) {
-        const target = resolveExports(pkg.exports, subpath, conditions);
-        if (target) return join(dir, target);
-      }
+      // The style export condition, then the style field, before any JavaScript default.
+      const styled = resolveExports(pkg.exports, subpath, ['style']);
+      if (styled) return join(dir, styled);
       if (subpath === '.' && pkg.style) return join(dir, pkg.style);
+      const fallback = resolveExports(pkg.exports, subpath, ['default']);
+      if (fallback) return join(dir, fallback);
       if (subpath === '.' && !pkg.exports) return join(dir, 'index.css');
       if (!pkg.exports) return join(dir, subpath);
     } else {
