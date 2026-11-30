@@ -246,7 +246,9 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
       if (style) {
         if (existing) {
           const rest = existing.value.trim();
-          edits.push(setAttributeValue(source, existing, rest ? `${style}; ${rest}` : style));
+          edits.push(
+            setAttributeValue(source, existing, { generated: style, after: rest ? `; ${rest}` : '' }),
+          );
         } else newAttrs.set('style', style);
       }
       addHead(darkDecls, [DARK_MEDIA]);
@@ -273,7 +275,12 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
       if (el.spec) {
         const existing = el.tag.attrs.find((a) => a.name.toLowerCase() === 'css-class');
         if (existing)
-          edits.push(setAttributeValue(source, existing, `${existing.value} ${generated}`.trim()));
+          edits.push(
+            setAttributeValue(source, existing, {
+              before: existing.value.trim() ? `${existing.value.trimEnd()} ` : '',
+              generated,
+            }),
+          );
         else newAttrs.set('css-class', generated);
       }
       report({
@@ -291,7 +298,7 @@ export function transformSource(source: string, deps: TransformDeps, filename?: 
       const own = el.tag.attrs.find((a) => a.name.toLowerCase() === attr);
       if (own) {
         if (own.value !== value) {
-          edits.push(setAttributeValue(source, own, value));
+          edits.push(setAttributeValue(source, own, { generated: value }));
           report({
             severity: 'warning',
             code: 'class-overrides-attribute',
@@ -534,23 +541,25 @@ function spaceBefore(source: string, at: number): number {
 }
 
 /**
- * Rewrites an attribute's value in place, keeping its quote character: a quote of the same kind
- * inside the value is escaped as an entity. An unquoted or bare attribute gets double quotes.
+ * Rewrites an attribute's value in place, keeping its quote character. Only the generated text is
+ * escaped for that quote; the author's own text (`before`, `after`) is kept exactly as written, so
+ * a `{{ c "x" }}` marker in it passes through untouched. An unquoted or bare attribute gets double
+ * quotes.
  */
 function setAttributeValue(
   source: string,
   attr: AttrToken,
-  value: string,
+  parts: { before?: string; generated: string; after?: string },
 ): { start: number; end: number; text: string } {
-  const quoted = `"${attributeValue(value)}"`;
+  const quote = source[attr.valueStart - 1];
+  const escaped =
+    quote === "'" ? parts.generated.trim().replace(/'/g, '&#39;') : attributeValue(parts.generated);
+  const text = `${parts.before ?? ''}${escaped}${parts.after ?? ''}`;
   // A bare attribute (`<mj-button disabled>`) has no value yet.
   if (!source.slice(attr.start, attr.end).includes('='))
-    return { start: attr.end, end: attr.end, text: `=${quoted}` };
-  const quote = source[attr.valueStart - 1];
-  if (quote === "'")
-    return { start: attr.valueStart, end: attr.valueEnd, text: value.trim().replace(/'/g, '&#39;') };
-  if (quote === '"') return { start: attr.valueStart, end: attr.valueEnd, text: attributeValue(value) };
-  return { start: attr.valueStart, end: attr.valueEnd, text: quoted };
+    return { start: attr.end, end: attr.end, text: `="${text}"` };
+  if (quote === "'" || quote === '"') return { start: attr.valueStart, end: attr.valueEnd, text };
+  return { start: attr.valueStart, end: attr.valueEnd, text: `"${text}"` };
 }
 
 /** `padding-top/right/bottom/left` (or margin) all set alike in importance → one `padding`. */

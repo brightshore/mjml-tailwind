@@ -138,3 +138,16 @@ describe('known classes email cannot use', () => {
     ]);
   });
 });
+
+describe('author text in rewritten attributes', () => {
+  it('keeps quotes inside markers in the author part of a merged style or css-class', async () => {
+    const { mjml } = await rewrite(
+      doc(
+        `<mj-text css-class="{{ pick "a" }}" class="hover:underline"><p style="color: {{ c "x" }}" class="font-bold">x</p><p style='margin: {{ m 'y' }}' class="content-['don\\'t']">y</p></mj-text>`,
+      ),
+    );
+    expect(mjml).toContain(`<mj-text css-class="{{ pick "a" }} mjtw-1">`);
+    expect(mjml).toContain(`<p style="font-weight: 700; color: {{ c "x" }}">x</p>`);
+    expect(mjml).toContain(`<p style='content: "don&#39;t"; margin: {{ m 'y' }}'>y</p>`);
+  });
+});
