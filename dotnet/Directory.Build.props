@@ -14,6 +14,8 @@
     <RepositoryUrl>https://github.com/brightshore/mjml-tailwind</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>mjml;tailwind;tailwindcss;email;mjml-tailwind</PackageTags>
+    <!-- Always the npm package's version: shiprig's version PR moves both together (the fixed
+         group in .changeset/config.json), so don't change it by hand. -->
     <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

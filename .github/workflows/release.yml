@@ -1,11 +1,17 @@
 name: Release
 
-# shiprig-action keeps a version PR open while changesets are pending; merging it publishes to
-# npm, pushes the v<version> tag and creates the GitHub release.
+# shiprig-action keeps a version PR open while changesets are pending; merging it publishes
+# mjml-tailwind to npm and MjmlTailwind and MjmlTailwind.DependencyInjection to NuGet, all at the
+# same version (a `fixed` group in .changeset/config.json), then pushes the tags and creates the
+# GitHub release.
 #
 # npm trusted publishing (OIDC): no npm token. The trusted publisher on npm points at this file,
 # .github/workflows/release.yml, so keep the name. npm accepts provenance only from GitHub-hosted
 # runners, so this job stays on ubuntu-latest.
+#
+# NuGet trusted publishing: NuGet/login exchanges this job's OIDC token for an API key that lasts
+# an hour, and shiprig reads it from NUGET_API_KEY (`dotnet.auth` in .changeset/config.json). The
+# nuget.org policy also points at this file. NUGET_USER is the nuget.org account that owns it.
 on:
   push:
     branches: [main]
@@ -19,7 +25,7 @@ jobs:
     permissions:
       contents: write # version commits, tags, GitHub releases
       pull-requests: write # the version PR
-      id-token: write # npm trusted publishing (OIDC) and provenance
+      id-token: write # npm and NuGet trusted publishing (OIDC), npm provenance
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +42,32 @@ jobs:
       - name: Install shiprig
         run: npm install -g @rigsmith/shiprig@1.29.0
 
+      # While a release is pending, the action only updates the version PR. With none pending it
+      # takes the publish path, so the .NET SDK and the NuGet key are needed only then. Same check
+      # as the action's own: `shiprig status`, where no plan file means nothing pending.
+      - name: Check for a pending release
+        id: pending
+        run: |
+          plan="$RUNNER_TEMP/release-plan.json"
+          shiprig status --output "$plan"
+          releases=0
+          if [ -f "$plan" ]; then releases=$(jq '.releases | length' "$plan"); fi
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.pending.outputs.releases == '0'
+        with:
+          global-json-file: global.json
+
+      - name: NuGet login (trusted publishing)
+        id: nuget-login
+        if: steps.pending.outputs.releases == '0'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - uses: rigsmith/shiprig-action@v0
         with:
           publish-script: shiprig publish --yes
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}

@@ -10,7 +10,9 @@ npx @rigsmith/changerig add -t fix -p mjml-tailwind -m "Keep markers inside quot
 ```
 
 `-t` is the kind of change (`fix` for a patch, `feat` for a minor release, `feat!` for a breaking
-one), and `-m` is the changelog text. Run `npx @rigsmith/changerig add` with no flags to be asked
+one), `-p` the package it's in (`mjml-tailwind`, or `MjmlTailwind` for the .NET client), and `-m`
+the changelog text. The npm and NuGet packages are a fixed group, so they always release together
+at one version. Run `npx @rigsmith/changerig add` with no flags to be asked
 instead, and `npx @rigsmith/changerig status --verbose` to see the pending release.
 
 Releasing is automatic from here: see "Releasing" in the README.

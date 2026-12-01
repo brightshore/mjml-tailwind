@@ -1,5 +1,6 @@
 {
   "name": "mjml-tailwind-dotnet-hosting-experiment",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "JS side of the .NET hosting experiment: sidecar, Jering module, engine bundles and reference outputs.",
