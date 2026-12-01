@@ -4,12 +4,16 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createMjmlTailwind, formatDiagnostic, type MjmlTailwindOptions } from './index.js';
+import { claimStdout, serve } from './serve.js';
 
 const HELP = `mjml-tailwind: rewrite Tailwind classes in MJML templates into MJML attributes.
 
 Usage:
   mjml-tailwind [input.mjml] [options]     rewrite a template (stdin when no input)
   mjml-tailwind theme [options]            print the theme CSS for editor IntelliSense
+  mjml-tailwind serve [options]            answer JSON requests on stdin, one per line, until it
+                                           closes (protocol in the README; takes -c, --no-auto-dark
+                                           and --strict)
 
 Options:
   -o, --output <file>    write to a file instead of stdout
@@ -37,6 +41,13 @@ async function loadConfig(path: string | undefined): Promise<MjmlTailwindOptions
   };
 }
 
+async function readVersion(): Promise<string> {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  };
+  return pkg.version;
+}
+
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
@@ -62,10 +73,16 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (values.version) {
-    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
-      version: string;
-    };
-    process.stdout.write(`${pkg.version}\n`);
+    process.stdout.write(`${await readVersion()}\n`);
+    return 0;
+  }
+  if (positionals[0] === 'serve') {
+    if (positionals.length > 1 || values.output || values.html)
+      throw new Error('serve takes no input file, -o or --html: requests carry the source and "html"');
+    const writeProtocol = claimStdout();
+    const options = await loadConfig(values.config);
+    if (values['no-auto-dark']) options.autoDark = false;
+    await serve({ ...options, strict: values.strict, version: await readVersion() }, writeProtocol);
     return 0;
   }
   const options = await loadConfig(values.config);
