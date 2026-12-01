@@ -260,7 +260,7 @@ An error response never stops the process.
 
 **Stdout carries the protocol only.** Everything else, including mjml's warnings and anything a config file or plugin prints, goes to stderr. Read stderr (into your logs, say) rather than leaving its pipe unread, or a chatty process can block on it.
 
-**Backpressure.** The process stops reading stdin while 64 requests are waiting, and stops answering while stdout isn't being read.
+**Backpressure.** The process stops reading stdin while 64 requests, or more than 16 MiB of requests, are waiting to be answered, and stops answering while stdout isn't being read. A single request of any size up to the line limit is always accepted.
 
 **Stdin close.** Closing stdin is the normal way to stop: the process answers every request line it has read, including a last line without `\n`, then exits 0.
 

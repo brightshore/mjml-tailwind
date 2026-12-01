@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { formatDiagnostic, tailwindToMjml } from '../src/index.js';
+import { MAX_QUEUED, MAX_QUEUED_BYTES, RequestQueue, TOO_LARGE } from '../src/serve.js';
 
 const cli = fileURLToPath(new URL('../dist/cli.mjs', import.meta.url));
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string;
 };
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+const MiB = 1024 * 1024;
 
 // biome-ignore lint/suspicious/noExplicitAny: responses are checked field by field
 type Line = Record<string, any>;
@@ -312,5 +314,37 @@ describe('serve', () => {
     expect(await server.exited).toEqual({ code: 1, signal: null });
     await expect(server.next()).rejects.toThrow();
     expect(server.stderr()).not.toBe('');
+  });
+});
+
+describe('serve backpressure', () => {
+  it('pauses reading at 64 queued requests', () => {
+    const queue = new RequestQueue();
+    for (let i = 1; i < MAX_QUEUED; i++) queue.push('{}', 2);
+    expect(queue.full).toBe(false);
+    queue.push(TOO_LARGE, 0);
+    expect(queue.full).toBe(true);
+    queue.shift();
+    expect(queue.full).toBe(false);
+  });
+
+  it('pauses reading above 16 MiB of queued requests, and resumes as they are answered', () => {
+    expect(MAX_QUEUED_BYTES).toBe(16 * MiB);
+    const queue = new RequestQueue();
+    queue.push('a', 8 * MiB);
+    queue.push('b', 8 * MiB);
+    expect(queue.full).toBe(false);
+    queue.push('c', 1);
+    expect(queue.full).toBe(true);
+    expect(queue.shift()).toBe('a');
+    expect(queue.full).toBe(false);
+    queue.clear();
+    expect(queue.shift()).toBeUndefined();
+  });
+
+  it('always accepts a lone request at the line limit', () => {
+    const queue = new RequestQueue();
+    queue.push('x', MAX_REQUEST_BYTES);
+    expect(queue.full).toBe(false);
   });
 });

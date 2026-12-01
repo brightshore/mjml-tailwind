@@ -7,10 +7,44 @@ import { createMjmlTailwind, type Diagnostic, type MjmlTailwindOptions } from '.
 /** The longest request line accepted, in bytes, newline excluded. */
 export const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
 /** Requests read but not yet answered; reading pauses at this many. */
-const MAX_QUEUED = 64;
+export const MAX_QUEUED = 64;
+/** Bytes of requests read but not yet answered; reading pauses above this. */
+export const MAX_QUEUED_BYTES = 16 * 1024 * 1024;
 const PROTOCOL = 1;
 const REQUEST_FIELDS = new Set(['id', 'source', 'filename', 'html']);
-const TOO_LARGE = Symbol('too large');
+export const TOO_LARGE = Symbol('too large');
+
+type Queued = string | typeof TOO_LARGE;
+
+/**
+ * Requests read but not yet answered, and the backpressure rule for reading more: stdin pauses
+ * while the queue is `full`, at MAX_QUEUED requests or above MAX_QUEUED_BYTES. A budget of twice the
+ * line limit means a lone request of any accepted size never fills it.
+ */
+export class RequestQueue {
+  private readonly items: { line: Queued; bytes: number }[] = [];
+  private bytes = 0;
+
+  push(line: Queued, bytes: number): void {
+    this.items.push({ line, bytes });
+    this.bytes += bytes;
+  }
+
+  shift(): Queued | undefined {
+    const item = this.items.shift();
+    if (item) this.bytes -= item.bytes;
+    return item?.line;
+  }
+
+  clear(): void {
+    this.items.length = 0;
+    this.bytes = 0;
+  }
+
+  get full(): boolean {
+    return this.items.length >= MAX_QUEUED || this.bytes > MAX_QUEUED_BYTES;
+  }
+}
 
 type Id = string | number | null;
 type ErrorCode =
@@ -136,7 +170,7 @@ export async function serve(options: ServeOptions, writeProtocol: WriteProtocol)
   }
 
   const stdin = process.stdin;
-  const queue: (string | typeof TOO_LARGE)[] = [];
+  const queue = new RequestQueue();
   let working = false;
   let ended = false;
 
@@ -155,20 +189,20 @@ export async function serve(options: ServeOptions, writeProtocol: WriteProtocol)
     if (working) return;
     working = true;
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      if (stdin.isPaused() && !ended && queue.length < MAX_QUEUED) stdin.resume();
+      if (stdin.isPaused() && !ended && !queue.full) stdin.resume();
       await send(await respond(next));
     }
     working = false;
     if (ended) exit(0);
   }
 
-  const enqueue = (line: string | typeof TOO_LARGE) => {
+  const enqueue = (line: Queued, bytes: number) => {
     if (typeof line === 'string') {
       const text = line.endsWith('\r') ? line.slice(0, -1) : line;
       if (!text.trim()) return;
-      queue.push(text);
-    } else queue.push(line);
-    if (queue.length >= MAX_QUEUED) stdin.pause();
+      queue.push(text, bytes);
+    } else queue.push(line, 0);
+    if (queue.full) stdin.pause();
     void work();
   };
 
@@ -187,11 +221,11 @@ export async function serve(options: ServeOptions, writeProtocol: WriteProtocol)
         if (size > MAX_REQUEST_BYTES) {
           oversized = true;
           parts = [];
-          enqueue(TOO_LARGE);
+          enqueue(TOO_LARGE, 0);
         } else if (end > start) parts.push(chunk.subarray(start, end));
       }
       if (newline < 0) return;
-      if (!oversized) enqueue(Buffer.concat(parts).toString('utf8'));
+      if (!oversized) enqueue(Buffer.concat(parts).toString('utf8'), size);
       parts = [];
       size = 0;
       oversized = false;
@@ -199,7 +233,7 @@ export async function serve(options: ServeOptions, writeProtocol: WriteProtocol)
     }
   });
   stdin.on('end', () => {
-    if (!oversized && size > 0) enqueue(Buffer.concat(parts).toString('utf8'));
+    if (!oversized && size > 0) enqueue(Buffer.concat(parts).toString('utf8'), size);
     ended = true;
     if (!working) exit(0);
   });
@@ -208,7 +242,7 @@ export async function serve(options: ServeOptions, writeProtocol: WriteProtocol)
     // Stop reading and exit now: requests not yet answered get no response. Responses already
     // written get a moment to flush, but a host that stopped reading stdout can't hold the exit up.
     stdin.destroy();
-    queue.length = 0;
+    queue.clear();
     exit(0);
     setTimeout(() => process.exit(0), 500).unref();
   };
