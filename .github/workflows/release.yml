@@ -60,9 +60,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Nothing pending doesn't mean there is something to publish, so a failed login doesn't stop
-      # the run here. If it does publish, shiprig refuses the empty NUGET_API_KEY at the first NuGet
-      # package, which goes out before npm, so nothing is published.
+      # Nothing pending doesn't mean there is something to publish, so a failed login is judged by
+      # the next step rather than failing the run here.
       - name: NuGet login (trusted publishing)
         id: nuget-login
         if: steps.pending.outputs.releases == '0' && github.ref == 'refs/heads/main'
@@ -70,6 +69,22 @@ jobs:
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
+
+      # A failed login fails the run only when shiprig's publish plan lists something: a package
+      # not on its registry yet, or one whose tag is missing. Either way `shiprig publish` needs the
+      # NuGet key. Without this step shiprig would still refuse the empty key, at the first NuGet
+      # package and before npm, but this says why and stops before the action starts.
+      - name: Stop if the NuGet login failed and a publish is due
+        if: steps.nuget-login.outcome == 'failure'
+        run: |
+          plan="$RUNNER_TEMP/publish-plan.json"
+          shiprig publish-plan --output "$plan"
+          due=$(jq '[.plan[][]] | length' "$plan")
+          if [ "$due" != 0 ]; then
+            echo "::error title=NuGet login failed::NuGet login failed, fix the trusted publishing setup (the nuget.org policy and the NUGET_USER secret: see Releasing in the README). $due package(s) are waiting to publish or tag."
+            exit 1
+          fi
+          echo "The NuGet login failed, but nothing is waiting to publish."
 
       # Pinned to a commit, like NuGet/login above: it publishes with npm's OIDC trust and the NuGet
       # key. To update, pin the commit of a newer release tag.
