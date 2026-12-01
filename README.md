@@ -391,12 +391,13 @@ Releases are made by [shiprig](https://rigsmith.dev/shiprig/) through `.github/w
    - pushes the tags: `vX.Y.Z`, and `<package>@X.Y.Z` for each package;
    - creates the GitHub release `mjml-tailwind X.Y.Z`, with each package's changelog entry.
 
-shiprig publishes one package at a time and stops at the first failure, before any tag is pushed. To retry, run the Release workflow by hand on `main` (**Run workflow**): what is already on npm or NuGet is skipped, and the rest goes out, then the tags and the release.
+shiprig publishes one package at a time and stops at the first failure, before any tag is pushed. To retry, run the Release workflow by hand on `main` (**Run workflow**): what is already on npm or NuGet is skipped, and the rest goes out, then the tags and the release. Retry before merging anything with a changeset: once a release is pending again, the run only updates the version PR, and the next release goes out at a new version instead.
 
 Both registries use trusted publishing (OIDC) from `release.yml`, on a GitHub-hosted runner, so there are no tokens to store or rotate. npm trusts that workflow file, and so does nuget.org's policy, so keep its name.
 
 - **npm** publishes with provenance.
-- **NuGet:** the `NuGet/login` step exchanges the job's OIDC token for an API key that lasts an hour, and shiprig reads it from `NUGET_API_KEY` (`dotnet.auth` in `.changeset/config.json`). The step is skipped while a release is pending, when the run only updates the version PR. With nothing pending it runs, including on pushes that publish nothing, where the key goes unused.
+- **NuGet:** the `NuGet/login` step exchanges the job's OIDC token for an API key that lasts an hour, and shiprig reads it from `NUGET_API_KEY` (`dotnet.auth` in `.changeset/config.json`). The step runs only on `main` with no release pending: while one is pending, the run only updates the version PR. Nothing pending doesn't always mean something to publish, so a failed login doesn't fail the run. When the run does publish, shiprig refuses the empty key at the first NuGet package, which goes out before npm, so nothing is published. Then fix the setup and retry as above.
+- `NuGet/login` and `rigsmith/shiprig-action` are pinned to commits, since they handle the publishing credentials. To update one, pin the commit of its newer release tag.
 - The .NET SDK comes from the root `global.json`, which also covers `dotnet/`. shiprig packs from the repository root, so the pin has to be there: without it, the runner's newest SDK would build the packages.
 
 **Setting up NuGet publishing (once, before the first NuGet release):**
@@ -404,7 +405,7 @@ Both registries use trusted publishing (OIDC) from `release.yml`, on a GitHub-ho
 1. On nuget.org, signed in, open **Trusted Publishing** from the account menu and add a policy:
    - **Policy owner:** the account or organization that will own the packages.
    - **Repository Owner** `brightshore`, **Repository** `mjml-tailwind`, **Workflow File** `release.yml` (the file name only), **Environment** left empty.
-   - **Scopes:** allow pushing new packages as well as new versions, for package IDs matching `MjmlTailwind*`. The first release creates both IDs.
+   - **Scopes:** limit the policy to the package IDs `MjmlTailwind` and `MjmlTailwind.DependencyInjection` (if the form takes one pattern, `MjmlTailwind*` is the narrowest that covers both). Allow pushing new packages for the first release, which creates both IDs. Once 0.2.0 is on nuget.org, change the policy to new versions only.
 2. In the repository's settings, under **Secrets and variables → Actions**, add the secret `NUGET_USER`: the nuget.org user name (profile name, not the email) of the account that created the policy.
 
 **The first release.** npm can only set up trusted publishing on a package that already exists, and a new trusted publisher has to make its first OIDC publish within 2 days. So, shortly before merging the first version PR, a maintainer:

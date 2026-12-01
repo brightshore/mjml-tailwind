@@ -54,19 +54,26 @@ jobs:
           if [ -f "$plan" ]; then releases=$(jq '.releases | length' "$plan"); fi
           echo "releases=$releases" >> "$GITHUB_OUTPUT"
 
+      # Only main publishes: a run started by hand on another branch never gets a NuGet key.
       - uses: actions/setup-dotnet@v6
-        if: steps.pending.outputs.releases == '0'
+        if: steps.pending.outputs.releases == '0' && github.ref == 'refs/heads/main'
         with:
           global-json-file: global.json
 
+      # Nothing pending doesn't mean there is something to publish, so a failed login doesn't stop
+      # the run here. If it does publish, shiprig refuses the empty NUGET_API_KEY at the first NuGet
+      # package, which goes out before npm, so nothing is published.
       - name: NuGet login (trusted publishing)
         id: nuget-login
-        if: steps.pending.outputs.releases == '0'
-        uses: NuGet/login@v1
+        if: steps.pending.outputs.releases == '0' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      - uses: rigsmith/shiprig-action@v0
+      # Pinned to a commit, like NuGet/login above: it publishes with npm's OIDC trust and the NuGet
+      # key. To update, pin the commit of a newer release tag.
+      - uses: rigsmith/shiprig-action@fcabd796842f61a76ab0146299e26898d1700c3c # v0.8.3
         with:
           publish-script: shiprig publish --yes
         env:
