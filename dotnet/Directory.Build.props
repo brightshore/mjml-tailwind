@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <IsPackable>false</IsPackable>
+
+    <Authors>John Campion Jr</Authors>
+    <Copyright>Copyright (c) John Campion Jr</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/brightshore/mjml-tailwind/tree/main/dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/brightshore/mjml-tailwind</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>mjml;tailwind;tailwindcss;email;mjml-tailwind</PackageTags>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

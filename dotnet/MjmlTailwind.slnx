@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/bench/">
+    <Project Path="bench/MjmlTailwind.Bench/MjmlTailwind.Bench.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/MjmlTailwind.DependencyInjection/MjmlTailwind.DependencyInjection.csproj" />
+    <Project Path="src/MjmlTailwind/MjmlTailwind.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/MjmlTailwind.TestProbe/MjmlTailwind.TestProbe.csproj" />
+    <Project Path="test/MjmlTailwind.Tests/MjmlTailwind.Tests.csproj" />
+  </Folder>
+</Solution>
