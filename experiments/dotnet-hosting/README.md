@@ -22,7 +22,9 @@ The findings and the recommendation are in [REPORT.md](REPORT.md).
 
 ## Rerunning it
 
-Needs Node 22+ (24 was used), the .NET 10 SDK and, for the single-file sidecar, Bun.
+Needs Node 22+ (24 was used), the .NET 10 SDK and, for the single-file sidecar, Bun. `run-all.sh`
+caps each command at 60 s with coreutils' `timeout` (`brew install coreutils` on macOS, which
+provides `gtimeout`); without it the commands run uncapped.
 
 ```sh
 # at the repo root

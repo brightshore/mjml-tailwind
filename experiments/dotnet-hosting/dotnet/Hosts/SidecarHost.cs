@@ -19,6 +19,7 @@ public sealed class SidecarHost : IMjmlTailwindHost
     Process? _process;
     Task? _reader;
     long _nextId;
+    bool _closed;
 
     public SidecarHost(string? script = null, string name = "sidecar")
     {
@@ -75,6 +76,8 @@ public sealed class SidecarHost : IMjmlTailwindHost
         finally
         {
             // The process ended (or its stdout broke): nothing pending will ever be answered.
+            // TransformAsync checks _closed after registering, so a request that arrives later fails too.
+            Volatile.Write(ref _closed, true);
             foreach (var id in _pending.Keys)
                 if (_pending.TryRemove(id, out var tcs))
                     tcs.TrySetException(new IOException("The mjml-tailwind sidecar exited."));
@@ -86,18 +89,32 @@ public sealed class SidecarHost : IMjmlTailwindHost
         var id = Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<HostResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
+        if (Volatile.Read(ref _closed))
+        {
+            _pending.TryRemove(id, out _);
+            throw new IOException("The mjml-tailwind sidecar exited.");
+        }
+        using var cancel = ct.Register(() => { if (_pending.TryRemove(id, out var t)) t.TrySetCanceled(ct); });
         var line = JsonSerializer.Serialize(new SidecarRequest { Id = id, Source = source, Html = html }, HostsJson.Default.SidecarRequest);
-        await _writeLock.WaitAsync(ct);
         try
         {
-            await _process!.StandardInput.WriteLineAsync(line.AsMemory(), ct);
-            await _process.StandardInput.FlushAsync(ct);
+            await _writeLock.WaitAsync(ct);
+            try
+            {
+                await _process!.StandardInput.WriteLineAsync(line.AsMemory(), ct);
+                await _process.StandardInput.FlushAsync(ct);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
-        finally
+        catch (Exception e)
         {
-            _writeLock.Release();
+            // Cancelled while waiting to write, or the pipe broke: the request never reached the sidecar.
+            if (_pending.TryRemove(id, out var orphan)) orphan.TrySetException(e);
+            throw;
         }
-        using var _ = ct.Register(() => { if (_pending.TryRemove(id, out var t)) t.TrySetCanceled(ct); });
         return await tcs.Task;
     }
 

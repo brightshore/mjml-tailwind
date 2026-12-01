@@ -55,7 +55,12 @@ async Task<int> Verify()
 {
     var failures = 0;
     var unsupported = 0;
+    var unexpected = new List<string>();
     var checks = 0;
+    // The portable build has no module loader, so only hosts on Node's own entry can load @plugin.
+    // Every other start failure is a broken host, and fails the command.
+    bool MayNotStart(string config) =>
+        config == "theme-plugin" && (hostName.StartsWith("clearscript") || hostName.StartsWith("bun"));
     foreach (var group in cases.GroupBy(c => c.Config))
     {
         await using var host = HostFactory.Create(hostName, render);
@@ -65,15 +70,28 @@ async Task<int> Verify()
         }
         catch (Exception e)
         {
-            Console.WriteLine($"  {group.Key}: host did not start: {e.Message.Split('\n')[0]}");
+            var expected = MayNotStart(group.Key);
+            Console.WriteLine($"  {group.Key}: host did not start{(expected ? " (expected: no @plugin support)" : "")}: {e.Message.Split('\n')[0]}");
             unsupported += group.Count();
+            if (!expected) unexpected.Add($"{group.Key} did not start");
             continue;
         }
         foreach (var c in group)
         {
             var label = $"{c.Config}/{c.Name}";
             var expectedDiagnostics = c.ExpectedText("stderr").Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            var r = await host.TransformAsync(c.Source, false);
+            HostResult r;
+            try
+            {
+                r = await host.TransformAsync(c.Source, false);
+            }
+            catch (Exception e)
+            {
+                // A host that dies mid-run (a sidecar that exited, an engine that threw) is a failure.
+                failures++;
+                Console.WriteLine($"  FAILED {label}: host threw {e.GetType().Name}: {e.Message.Split('\n')[0]}");
+                continue;
+            }
             checks++;
             var problems = new List<string>();
             if (r.Error != null) problems.Add($"host error: {r.Error}");
@@ -93,8 +111,10 @@ async Task<int> Verify()
     }
     var total = cases.Count;
     Console.WriteLine($"{hostName}{(render ? " --render" : "")}: {total - failures - unsupported}/{total} cases identical ({checks} outputs compared), {failures} mismatched, {unsupported} not run");
-    Record(new JsonObject { ["cmd"] = "verify", ["cases"] = total, ["identical"] = total - failures - unsupported, ["mismatched"] = failures, ["notRun"] = unsupported, ["outputsCompared"] = checks });
-    return failures == 0 ? 0 : 1;
+    if (checks == 0) unexpected.Add("no case ran");
+    if (unexpected.Count > 0) Console.WriteLine($"  FAILED: {string.Join("; ", unexpected)}");
+    Record(new JsonObject { ["cmd"] = "verify", ["cases"] = total, ["identical"] = total - failures - unsupported, ["mismatched"] = failures, ["notRun"] = unsupported, ["unexpectedlyNotRun"] = string.Join("; ", unexpected), ["outputsCompared"] = checks });
+    return failures == 0 && unexpected.Count == 0 ? 0 : 1;
 }
 
 static string FirstDifference(string a, string b)
