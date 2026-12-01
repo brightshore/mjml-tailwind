@@ -100,9 +100,16 @@ async Task<int> Verify()
             if (c.Exit == 0 && r.Mjml != c.ExpectedText("mjml")) problems.Add($"MJML differs ({FirstDifference(r.Mjml, c.ExpectedText("mjml"))})");
             if (c.Exit == 0 && (!hostName.StartsWith("clearscript") || render))
             {
-                var h = await host.TransformAsync(c.Source, true);
-                checks++;
-                if (h.Html != c.ExpectedText("html")) problems.Add($"HTML differs ({FirstDifference(h.Html ?? "", c.ExpectedText("html"))})");
+                try
+                {
+                    var h = await host.TransformAsync(c.Source, true);
+                    checks++;
+                    if (h.Html != c.ExpectedText("html")) problems.Add($"HTML differs ({FirstDifference(h.Html ?? "", c.ExpectedText("html"))})");
+                }
+                catch (Exception e)
+                {
+                    problems.Add($"host threw {e.GetType().Name} rendering HTML: {e.Message.Split('\n')[0]}");
+                }
             }
             if (problems.Count == 0) continue;
             failures++;

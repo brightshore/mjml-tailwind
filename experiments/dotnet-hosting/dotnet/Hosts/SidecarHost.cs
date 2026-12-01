@@ -73,6 +73,11 @@ public sealed class SidecarHost : IMjmlTailwindHost
                 });
             }
         }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            // A line that isn't a response, or a broken pipe: the protocol is lost, so stop reading and
+            // fail what is pending (below) rather than let the exception escape into DisposeAsync.
+        }
         finally
         {
             // The process ended (or its stdout broke): nothing pending will ever be answered.
