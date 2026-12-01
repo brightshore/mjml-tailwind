@@ -9,7 +9,10 @@
       "!**/*.md",
       "!dotnet/**/bin",
       "!dotnet/**/obj",
-      "!dotnet/artifacts"
+      "!dotnet/artifacts",
+      "!experiments/dotnet-hosting/js/out",
+      "!experiments/dotnet-hosting/js/node_modules",
+      "!experiments/dotnet-hosting/dotnet"
     ]
   },
   "formatter": {

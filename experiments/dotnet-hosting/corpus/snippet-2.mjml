@@ -1,0 +1,1 @@
+<mjml><mj-body><mj-section><mj-column><mj-text class="text-nope {{ x }}">x</mj-text><mj-text class="text-nope">y</mj-text></mj-column></mj-section></mj-body></mjml>
