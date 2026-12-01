@@ -129,6 +129,42 @@ public sealed class FailureTests
     }
 
     [Fact]
+    public async Task A_missing_cli_is_retried_and_the_client_recovers_once_it_exists()
+    {
+        var dir = Directory.CreateTempSubdirectory("mjml-tailwind-later-").FullName;
+        var cli = Path.Combine(dir, "cli.mjs");
+        var logger = new TestLogger<MjmlTailwindClient>();
+        try
+        {
+            await using var client = new MjmlTailwindClient(Repo.Options(o =>
+            {
+                o.CliPath = cli;
+                o.CacheEnabled = false;
+                o.RestartDelay = TimeSpan.FromMilliseconds(20);
+                o.MaxRestartDelay = TimeSpan.FromMilliseconds(100);
+            }), logger);
+
+            // Not there yet: a start failure like any other, reported as the docs say.
+            var error = await Assert.ThrowsAsync<MjmlTailwindUnavailableException>(() => client.StartAsync());
+            var start = Assert.IsType<MjmlTailwindStartException>(error.InnerException);
+            Assert.Contains("doesn't exist", start.Message, StringComparison.Ordinal);
+            await Assert.ThrowsAsync<MjmlTailwindUnavailableException>(() => client.TransformAsync(Repo.Section("bg-white")));
+            Assert.True(logger.Count("StartFailed") >= 1);
+
+            // Installed later: a restart picks it up, and nothing remembered the failure.
+            Fakes.InstallCliAt(cli);
+            await client.WhenRunningForTest().WaitAsync(Fast);
+            Assert.True((await client.TransformAsync(Repo.Section("bg-white"))).Ok);
+            Assert.True(logger.Count("Restarting") >= 1);
+            Assert.Equal(0, logger.Count("GaveUp"));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Times_out_waiting_for_the_ready_line()
     {
         var silent = Fakes.Script("silent", "process.stdin.resume();");

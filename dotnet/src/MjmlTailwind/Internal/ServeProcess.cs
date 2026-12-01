@@ -57,6 +57,8 @@ internal sealed class ServeProcess
     /// <summary>Responses read for callers that had stopped waiting.</summary>
     public long Discarded => Interlocked.Read(ref _discarded);
     public bool IsAlive => Volatile.Read(ref _failure) is null;
+    /// <summary>Why the process can serve nothing more, as soon as that is decided (before <see cref="Ended"/> completes); null while it is alive.</summary>
+    public Exception? Failure => Volatile.Read(ref _failure);
     /// <summary>Whether a request line is being written right now. For tests.</summary>
     internal bool Writing => _writing;
     /// <summary>Completes, with the reason, once the process can serve nothing more.</summary>

@@ -10,7 +10,7 @@ namespace MjmlTailwind.Internal;
 /// returns no MJML, and diagnostics are parsed from the lines the CLI prints, so they carry no
 /// <see cref="Diagnostic.Tag"/> or <see cref="Diagnostic.ClassName"/>.
 /// </summary>
-internal sealed partial class CliFallback(CliCommand command, MjmlTailwindOptions options, string? configPath, CancellationToken disposing)
+internal sealed partial class CliFallback(MjmlTailwindOptions options, string? configPath, CancellationToken disposing)
 {
     Task<string>? _version;
 
@@ -25,8 +25,8 @@ internal sealed partial class CliFallback(CliCommand command, MjmlTailwindOption
 
     async Task<string> ReadVersionAsync(CancellationToken cancellationToken)
     {
-        var (code, stdout, stderr) = await RunAsync(["--version"], null, cancellationToken).ConfigureAwait(false);
-        if (code != 0) throw new MjmlTailwindStartException($"{command} --version exited with code {code}.", null, stderr);
+        var (command, code, stdout, stderr) = await RunAsync(["--version"], null, cancellationToken).ConfigureAwait(false);
+        if (code != 0) throw new MjmlTailwindUnavailableException($"{command} --version exited with code {code}.", new MjmlTailwindStartException($"{command} --version exited with code {code}.", null, stderr));
         return stdout.Trim();
     }
 
@@ -38,7 +38,7 @@ internal sealed partial class CliFallback(CliCommand command, MjmlTailwindOption
         if (!options.AutoDark) arguments.Add("--no-auto-dark");
         if (html) arguments.Add("--html");
 
-        var (code, stdout, stderr) = await RunAsync(arguments, source, cancellationToken).ConfigureAwait(false);
+        var (command, code, stdout, stderr) = await RunAsync(arguments, source, cancellationToken).ConfigureAwait(false);
         var diagnostics = ParseDiagnostics(stderr, filename);
         if (code == 0)
             return new TransformResult { Ok = true, Mjml = html ? null : stdout, Html = html ? stdout : null, Diagnostics = diagnostics };
@@ -52,9 +52,20 @@ internal sealed partial class CliFallback(CliCommand command, MjmlTailwindOption
         throw new MjmlTailwindException($"{command} exited with code {code}.", null, stderr);
     }
 
-    async Task<(int Code, string Stdout, string Stderr)> RunAsync(IEnumerable<string> arguments, string? stdin, CancellationToken cancellationToken)
+    async Task<(CliCommand Command, int Code, string Stdout, string Stderr)> RunAsync(IEnumerable<string> arguments, string? stdin, CancellationToken cancellationToken)
     {
-        var process = ChildProcesses.Start(command, arguments, options.WorkingDirectory);
+        // Resolved per call, like each serve start: installing the CLI later is enough.
+        CliCommand command;
+        Process process;
+        try
+        {
+            command = CliCommand.Resolve(options);
+            process = ChildProcesses.Start(command, arguments, options.WorkingDirectory);
+        }
+        catch (MjmlTailwindStartException e)
+        {
+            throw new MjmlTailwindUnavailableException($"The mjml-tailwind CLI isn't available: {e.Message}", e);
+        }
         try
         {
             var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
@@ -69,7 +80,7 @@ internal sealed partial class CliFallback(CliCommand command, MjmlTailwindOption
                 // It exited without reading everything (a bad config, say): its exit code and stderr say why.
             }
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return (process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
+            return (command, process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {

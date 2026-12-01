@@ -31,6 +31,8 @@ internal sealed class ServeWorker(
     public ServeProcess? Current => Volatile.Read(ref _current);
     public bool GaveUp { get { lock (_gate) return _gaveUp; } }
     public Exception? LastFailure { get { lock (_gate) return _lastFailure; } }
+    /// <summary>Completes once a process is running here (at once if one is); faults if the slot gives up.</summary>
+    internal Task WhenRunning { get { lock (_gate) return _current is not null ? Task.CompletedTask : _ready.Task; } }
 
     /// <summary>The first start. Faults with its failure; a restart is already scheduled by then.</summary>
     public Task StartAsync()
@@ -68,6 +70,9 @@ internal sealed class ServeWorker(
         }
     }
 
+    /// <summary>Awaited between a process becoming ready and its publication as <see cref="Current"/>. For tests, to hold that window open.</summary>
+    internal Func<ServeProcess, Task>? BeforePublish { get; init; }
+
     async Task StartProcessAsync(TimeSpan delay)
     {
         if (delay > TimeSpan.Zero) await Task.Delay(delay, _disposed.Token).ConfigureAwait(false);
@@ -82,8 +87,14 @@ internal sealed class ServeWorker(
             Failed(null, e);
             throw;
         }
+        if (BeforePublish is { } beforePublish) await beforePublish(process).ConfigureAwait(false);
+        // Before publishing: whoever sees this process (or a completed StartAsync) must find what
+        // onReady sets, such as the cache fingerprint, already in place.
+        onReady(process);
 
         bool disposed;
+        Restart? restart = null;
+        Exception? early = null;
         lock (_gate)
         {
             disposed = _disposed.IsCancellationRequested;
@@ -91,7 +102,13 @@ internal sealed class ServeWorker(
             {
                 _current = process;
                 _everReady = true;
-                _ready.TrySetResult();
+                // The process reads its responses from the moment it is ready, so it can fail before
+                // this point. Its failure callback then found another _current and ignored the failure:
+                // handle it here instead. Failed takes this lock too, and both clear _current, so each
+                // failure is decided once, whichever sees it first.
+                early = process.Failure;
+                if (early is not null) restart = Decide(process, early);
+                else _ready.TrySetResult();
             }
         }
         if (disposed)
@@ -99,48 +116,60 @@ internal sealed class ServeWorker(
             await process.StopAsync(options.ShutdownTimeout).ConfigureAwait(false);
             return;
         }
-        onReady(process);
+        if (early is not null) Act(restart, early);
     }
 
     void OnProcessFailed(ServeProcess process, Exception reason) => Failed(process, reason);
 
     void Failed(ServeProcess? process, Exception reason)
     {
-        TimeSpan delay;
-        int failures;
-        TaskCompletionSource ready;
-        bool gaveUp;
+        Restart? restart;
         lock (_gate)
         {
+            // Not the published process: either a stale one, or one not published yet, whose
+            // failure StartProcessAsync picks up when it publishes.
             if (process is not null && !ReferenceEquals(_current, process)) return;
-            _current = null;
-            _lastFailure = reason;
-            if (_disposed.IsCancellationRequested) return;
-            // A process that answered something was healthy: its failure starts a new count.
-            if (process is { Answered: > 0 }) _failures = 0;
-            failures = ++_failures;
-            if (_ready.Task.IsCompleted) _ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            ready = _ready;
-            // A protocol version this package doesn't know won't change on a restart.
-            var hopeless = reason is MjmlTailwindProtocolException && process is null;
-            gaveUp = _gaveUp = hopeless || failures > options.MaxRestartAttempts;
-            var exponent = Math.Min(failures - 1, 30);
-            delay = TimeSpan.FromTicks((long)Math.Min(options.RestartDelay.Ticks * Math.Pow(2, exponent), options.MaxRestartDelay.Ticks));
+            restart = Decide(process, reason);
         }
+        Act(restart, reason);
+    }
 
-        if (gaveUp)
+    /// <summary>What a failure means for this slot: a restart after a delay, giving up, or nothing (disposed). Call under <see cref="_gate"/>.</summary>
+    Restart? Decide(ServeProcess? process, Exception reason)
+    {
+        _current = null;
+        _lastFailure = reason;
+        if (_disposed.IsCancellationRequested) return null;
+        // A process that answered something was healthy: its failure starts a new count.
+        if (process is { Answered: > 0 }) _failures = 0;
+        var failures = ++_failures;
+        if (_ready.Task.IsCompleted) _ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // A protocol version this package doesn't know won't change on a restart.
+        var hopeless = reason is MjmlTailwindProtocolException && process is null;
+        _gaveUp = hopeless || failures > options.MaxRestartAttempts;
+        var exponent = Math.Min(failures - 1, 30);
+        var delay = TimeSpan.FromTicks((long)Math.Min(options.RestartDelay.Ticks * Math.Pow(2, exponent), options.MaxRestartDelay.Ticks));
+        return new Restart(failures, delay, _gaveUp, _ready);
+    }
+
+    void Act(Restart? restart, Exception reason)
+    {
+        if (restart is null) return;
+        if (restart.GaveUp)
         {
-            Log.GaveUp(logger, failures, reason);
+            Log.GaveUp(logger, restart.Failures, reason);
             // The client hears first (it may switch to the fallback), then anyone waiting for a restart.
             onGaveUp(this);
-            ready.TrySetException(Unavailable());
-            _ = ready.Task.Exception;
+            restart.Ready.TrySetException(Unavailable());
+            _ = restart.Ready.Task.Exception;
             return;
         }
-        Log.Restarting(logger, delay, failures, options.MaxRestartAttempts);
-        _ = StartProcessAsync(delay).ContinueWith(
+        Log.Restarting(logger, restart.Delay, restart.Failures, options.MaxRestartAttempts);
+        _ = StartProcessAsync(restart.Delay).ContinueWith(
             static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
+
+    sealed record Restart(int Failures, TimeSpan Delay, bool GaveUp, TaskCompletionSource Ready);
 
     public async Task DisposeAsync()
     {

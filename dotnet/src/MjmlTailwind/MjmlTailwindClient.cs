@@ -25,7 +25,6 @@ public sealed class MjmlTailwindClient : IMjmlTailwindClient, IAsyncDisposable, 
     readonly Dictionary<string, Flight> _inFlight = new(StringComparer.Ordinal);
     readonly CancellationTokenSource _disposing = new();
     readonly object _gate = new();
-    CliCommand? _command;
     ServeWorker[] _workers = [];
     Task? _started;
     CliFallback? _fallback;
@@ -57,6 +56,10 @@ public sealed class MjmlTailwindClient : IMjmlTailwindClient, IAsyncDisposable, 
     internal long RequestsSent => Interlocked.Read(ref _requestsSent);
     internal IReadOnlyList<ServeProcess> Processes => _workers.Select(w => w.Current).OfType<ServeProcess>().ToArray();
     internal int CachedCount => _cache?.Count ?? 0;
+    /// <summary>Handed to every worker as <see cref="ServeWorker.BeforePublish"/>. Set before the first call.</summary>
+    internal Func<ServeProcess, Task>? BeforePublishForTest { get; set; }
+    /// <summary>Completes when every slot has a process running, without the first-start shortcut <see cref="StartAsync"/> takes. For tests.</summary>
+    internal Task WhenRunningForTest() => Task.WhenAll(_workers.Select(w => w.WhenRunning));
 
     /// <summary>
     /// Starts the processes, if they haven't started, and waits until every one is ready, through a
@@ -72,8 +75,9 @@ public sealed class MjmlTailwindClient : IMjmlTailwindClient, IAsyncDisposable, 
         {
             await Task.WhenAll(_workers.Select(w => w.WaitReadyAsync(cancellationToken))).ConfigureAwait(false);
         }
-        catch (MjmlTailwindUnavailableException) when (IsFallback)
+        catch (Exception e) when (IsFallback && e is not OperationCanceledException)
         {
+            // The slots gave up and the fallback took over (disposing them as it did): it serves now.
         }
     }
 
@@ -252,16 +256,16 @@ public sealed class MjmlTailwindClient : IMjmlTailwindClient, IAsyncDisposable, 
     /// <summary>Starts every process slot. Completes once each first start has finished, whatever its outcome; requests then go where they can.</summary>
     async Task StartCoreAsync()
     {
-        _command = CliCommand.Resolve(_options);
         var arguments = new List<string>();
         if (_configPath is not null) arguments.AddRange(["--config", _configPath]);
         if (_options.Strict) arguments.Add("--strict");
         if (!_options.AutoDark) arguments.Add("--no-auto-dark");
 
-        var command = _command;
+        // The CLI is resolved on every start, so one that is missing is an ordinary start failure:
+        // it is retried with backoff, counts toward the cap, and can lead to the fallback.
         _workers = Enumerable.Range(0, _options.PoolSize).Select(_ => new ServeWorker(
-            (onFailed, token) => ServeProcess.StartAsync(command, arguments, _options.WorkingDirectory, _options.StartupTimeout, onFailed, _logger, token),
-            _options, _logger, OnReady, OnGaveUp)).ToArray();
+            (onFailed, token) => ServeProcess.StartAsync(CliCommand.Resolve(_options), arguments, _options.WorkingDirectory, _options.StartupTimeout, onFailed, _logger, token),
+            _options, _logger, OnReady, OnGaveUp) { BeforePublish = BeforePublishForTest }).ToArray();
         var starts = _workers.Select(w => w.StartAsync()).ToArray();
         try
         {
@@ -299,8 +303,8 @@ public sealed class MjmlTailwindClient : IMjmlTailwindClient, IAsyncDisposable, 
     {
         lock (_gate)
         {
-            if (_fallback is not null || _command is null || Volatile.Read(ref _disposed) != 0) return;
-            _fallback = new CliFallback(_command, _options, _configPath, _disposing.Token);
+            if (_fallback is not null || Volatile.Read(ref _disposed) != 0) return;
+            _fallback = new CliFallback(_options, _configPath, _disposing.Token);
         }
         Log.FallingBack(_logger, reason);
         foreach (var worker in _workers) await worker.DisposeAsync().ConfigureAwait(false);

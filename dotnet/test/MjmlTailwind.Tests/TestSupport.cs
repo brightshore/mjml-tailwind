@@ -69,6 +69,14 @@ internal static class Fakes
         return path;
     }
 
+    /// <summary>Puts a working CLI (one that runs the real one) at a path, in one rename, so no start sees half a file.</summary>
+    public static void InstallCliAt(string path)
+    {
+        var staged = path + ".staged";
+        File.WriteAllText(staged, $"await import({System.Text.Json.JsonSerializer.Serialize(new Uri(Repo.Cli).AbsoluteUri)});\n");
+        File.Move(staged, path);
+    }
+
     /// <summary>A CLI from before `serve`: the one-off commands work; `serve` exits 1 as it would.</summary>
     public static string OldCli { get; } = Script("old-cli", $$"""
         if (process.argv[2] === 'serve') {

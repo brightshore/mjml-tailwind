@@ -43,7 +43,9 @@ With `CliPath` unset, the client looks for `node_modules/.bin/mjml-tailwind` in 
 
 If none has it, the client looks for `mjml-tailwind` on `PATH`. When it finds the package's `dist/cli.mjs`, it runs that with `NodePath`, not through the `.bin` shim. That way `NodePath` applies, and nothing runs through a `.cmd` file on Windows.
 
-Set `CliPath` to skip the search:
+The CLI is looked up again on every start, and in fallback mode on every call. A missing CLI is an ordinary start failure: it is retried with backoff, counts toward `MaxRestartAttempts`, and can lead to the fallback. Installing the CLI later is enough. Nothing remembers that it was missing.
+
+Set `CliPath` to skip the search. It must exist:
 
 - **A JavaScript file** (`.js`, `.mjs`, `.cjs`), such as `node_modules/mjml-tailwind/dist/cli.mjs`, runs with `NodePath` (default `node`, from `PATH`).
 - **Anything else** runs directly as an executable. For example, a single binary built with `bun build --compile` from the CLI, for servers without Node.
@@ -136,8 +138,8 @@ Template problems are diagnostics, and request problems are `Error`s, so neither
 |---|---|
 | `MjmlTailwindProcessExitedException` | The process exited (crashed, or was killed) or its pipe broke before answering. Has `ExitCode`. |
 | `MjmlTailwindProtocolException` | The process wrote something that isn't a response, or answered with the wrong id. The process is killed and restarted. Also thrown, inside the next one, for a protocol version this package doesn't know. |
-| `MjmlTailwindUnavailableException` | No process can take the request: the start failed, a restart is pending, or restarts ran out. `InnerException` is the last failure, such as an `MjmlTailwindStartException` with the config error from stderr. |
-| `MjmlTailwindStartException` | The CLI couldn't be found. Also the inner exception above, for a start that failed. |
+| `MjmlTailwindUnavailableException` | No process can take the request. That covers a failed start (including a CLI that can't be found), a pending restart, and restarts that ran out. In fallback mode it also covers a CLI that can't be found. `StartAsync` throws it too. `InnerException` is the last failure, such as an `MjmlTailwindStartException`. |
+| `MjmlTailwindStartException` | Never thrown by itself. It is the `InnerException` above when a start failed: the CLI wasn't found or `CliPath` doesn't exist, the process exited before its ready line (with the config error from stderr), or the start timed out. |
 
 Requests are checked against the 8 MiB line limit (the `maxRequestBytes` from the ready line) before they are sent. The check is on the encoded JSON line, so escaping counts. Too large comes back as `Error.Code == RequestTooLarge`, and nothing is sent.
 

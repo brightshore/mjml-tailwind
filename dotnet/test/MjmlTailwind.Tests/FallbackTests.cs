@@ -41,6 +41,34 @@ public sealed class FallbackTests
     }
 
     [Fact]
+    public async Task With_fallback_a_missing_cli_is_used_once_it_exists()
+    {
+        var dir = Directory.CreateTempSubdirectory("mjml-tailwind-later-").FullName;
+        var cli = Path.Combine(dir, "cli.mjs");
+        var logger = new TestLogger<MjmlTailwindClient>();
+        try
+        {
+            await using var client = new MjmlTailwindClient(Repo.Options(o => { o.CliPath = cli; o.FallbackToCli = true; }), logger);
+            await client.StartAsync(); // serve can't start, so the fallback takes over
+            Assert.True(client.IsFallback);
+            Assert.Equal(1, logger.Count("FallingBack"));
+
+            var source = Repo.Section("bg-white");
+            var error = await Assert.ThrowsAsync<MjmlTailwindUnavailableException>(() => client.TransformAsync(source));
+            Assert.Contains("doesn't exist", Assert.IsType<MjmlTailwindStartException>(error.InnerException).Message, StringComparison.Ordinal);
+
+            Fakes.InstallCliAt(cli);
+            var result = await client.TransformAsync(source);
+            Assert.True(result.Ok);
+            Assert.Equal(Repo.RunCli([], source).Stdout, result.Mjml);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Without_fallback_an_old_cli_is_an_error()
     {
         await using var client = new MjmlTailwindClient(Repo.Options(o => o.CliPath = Fakes.OldCli));

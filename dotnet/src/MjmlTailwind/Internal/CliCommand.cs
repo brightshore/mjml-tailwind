@@ -11,7 +11,13 @@ internal sealed record CliCommand(string FileName, IReadOnlyList<string> Argumen
     public static CliCommand Resolve(MjmlTailwindOptions options)
     {
         var baseDir = options.WorkingDirectory is null ? Environment.CurrentDirectory : Path.GetFullPath(options.WorkingDirectory);
-        if (options.CliPath is not null) return FromPath(Path.GetFullPath(options.CliPath, baseDir), options.NodePath);
+        if (options.CliPath is not null)
+        {
+            var cli = Path.GetFullPath(options.CliPath, baseDir);
+            if (!File.Exists(cli))
+                throw new MjmlTailwindStartException($"{nameof(MjmlTailwindOptions)}.{nameof(MjmlTailwindOptions.CliPath)} is {cli}, which doesn't exist.");
+            return FromPath(cli, options.NodePath);
+        }
 
         var searched = new List<string>();
         foreach (var dir in new[] { options.WorkingDirectory is null ? null : baseDir, AppContext.BaseDirectory, Environment.CurrentDirectory })
