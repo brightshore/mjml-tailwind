@@ -1,6 +1,7 @@
 // The sidecar as one self-contained binary: `bun build --compile sidecar-bun.mjs`. Bun can't embed
-// lightningcss's native addon (it is loaded with a computed require), so this uses the portable
-// build with lightningcss-wasm, whose wasm file is embedded in the binary.
+// lightningcss's native addon when it is loaded the package's way, through a computed require, so
+// this uses the portable build with lightningcss-wasm, whose wasm file is embedded in the binary.
+// sidecar-bun-native.mjs embeds the native addon instead, by importing it from a literal path.
 // Usage: mjml-tailwind-sidecar [config.json]
 
 import { readFileSync } from 'node:fs';

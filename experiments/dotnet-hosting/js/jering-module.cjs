@@ -23,6 +23,8 @@ async function instance(configPath) {
         return createMjmlTailwind(options);
       })(),
     );
+    // A failed start isn't kept: the next call with this config tries again.
+    instances.get(key).catch(() => instances.delete(key));
   }
   return instances.get(key);
 }
