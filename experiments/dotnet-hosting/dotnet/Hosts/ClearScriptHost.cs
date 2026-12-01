@@ -57,27 +57,59 @@ public sealed class ClearScriptHost(int engines = 1, bool render = false) : IMjm
         scripts.Add(("engine-glue.js", Read(Path.Combine(Paths.Js, "engine-glue.js"))));
 
         // Engines start in parallel; each is independent (own isolate, own wasm instance).
-        var created = await Task.WhenAll(Enumerable.Range(0, engines).Select(i => Task.Run(() => CreateAsync(i, scripts, wasm, configJson), ct)));
-        foreach (var e in created)
+        var starting = Enumerable.Range(0, engines).Select(i => Task.Run(() => CreateAsync(i, scripts, wasm, configJson), ct)).ToArray();
+        try
         {
-            _all.Add(e);
-            _idle.Writer.TryWrite(e);
+            await Task.WhenAll(starting);
         }
+        catch
+        {
+            // One engine failed: release the ones that did start, since the pool never owns them.
+            foreach (var t in starting)
+                if (t.IsCompletedSuccessfully) Release(t.Result.V8, t.Result.Glue);
+            throw;
+        }
+        foreach (var t in starting)
+        {
+            _all.Add(t.Result);
+            _idle.Writer.TryWrite(t.Result);
+        }
+    }
+
+    // Script objects .NET holds go before their engine: disposing the engine first leaves those
+    // handles dangling, and V8 crashes the process when they are finalized.
+    static void Release(V8ScriptEngine v8, params ScriptObject?[] held)
+    {
+        foreach (var o in held) o?.Dispose();
+        v8.Dispose();
     }
 
     async Task<Engine> CreateAsync(int index, List<(string Name, string Code)> scripts, byte[] wasm, string? configJson)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var v8 = new V8ScriptEngine(V8ScriptEngineFlags.EnableTaskPromiseConversion);
-        foreach (var (name, code) in scripts)
-            v8.Execute(new DocumentInfo(name), code);
-        var loaded = sw.Elapsed.TotalMilliseconds;
+        ScriptObject? bytesObject = null;
+        ScriptObject? glue = null;
+        double loaded;
+        try
+        {
+            foreach (var (name, code) in scripts)
+                v8.Execute(new DocumentInfo(name), code);
+            loaded = sw.Elapsed.TotalMilliseconds;
 
-        var bytes = (ITypedArray<byte>)v8.Evaluate($"new Uint8Array({wasm.Length})");
-        bytes.WriteBytes(wasm, 0, (ulong)wasm.Length, 0);
-        var glue = (ScriptObject)v8.Evaluate("__mtw");
-        await (Task<object>)glue.InvokeMethod("init", configJson ?? "", bytes);
-        ((IDisposable)bytes).Dispose();
+            var bytes = (ITypedArray<byte>)v8.Evaluate($"new Uint8Array({wasm.Length})");
+            bytesObject = (ScriptObject)bytes;
+            bytes.WriteBytes(wasm, 0, (ulong)wasm.Length, 0);
+            glue = (ScriptObject)v8.Evaluate("__mtw");
+            await (Task<object>)glue.InvokeMethod("init", configJson ?? "", bytes);
+        }
+        catch
+        {
+            // A failed start (a config the portable build can't load, a script error) owns its engine.
+            Release(v8, bytesObject, glue);
+            throw;
+        }
+        bytesObject.Dispose();
         lock (Timings)
         {
             Timings.Add(($"engine{index}: load scripts", loaded));
@@ -104,12 +136,6 @@ public sealed class ClearScriptHost(int engines = 1, bool render = false) : IMjm
     public async ValueTask DisposeAsync()
     {
         if (int.TryParse(Environment.GetEnvironmentVariable("MTW_V8_DISPOSE_DELAY_MS"), out var delay)) await Task.Delay(delay);
-        // Release the script objects .NET holds before their engine goes: disposing the engine first
-        // leaves those handles dangling, and V8 crashes the process when they are finalized.
-        foreach (var e in _all)
-        {
-            e.Glue.Dispose();
-            e.V8.Dispose();
-        }
+        foreach (var e in _all) Release(e.V8, e.Glue);
     }
 }

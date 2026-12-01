@@ -1,10 +1,12 @@
 ﻿// Warm per-template latency with BenchmarkDotNet: one template (examples/card.mjml, theme config)
 // through each long-lived host, transform only and transform + MJML 6 render.
 //
-//   dotnet run -c Release --project Bench -- --filter '*' --anyCategories transform
-//   dotnet run -c Release --project Bench -- --filter '*Sidecar*'
+//   dotnet run -c Release --project Bench -- --filter '*'
+//   MTW_BENCH_HOSTS=sidecar,jering dotnet run -c Release --project Bench -- --filter '*'
 //
-// The CLI-per-call host is left out: its ~100 ms process spawn is measured by the Stopwatch harness.
+// Every run covers both Render values; MTW_BENCH_HOSTS picks the hosts (all four take more than a
+// minute, so README.md runs them two at a time). The CLI-per-call host is left out: its ~60 ms
+// process spawn is measured by the Stopwatch harness.
 
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;

@@ -6,6 +6,7 @@
 //   warm     <host> [--render] [--rounds 50]        sequential per-template latency
 //   parallel <host> [--render] [--callers 8] [--seconds 10]   throughput and memory under load
 //   probe-jint | probe-wasmtime                     feasibility checks for a pure .NET engine
+//   probe-cancel <host>                             50 calls cancelled within 0-150 ms, then check the host still answers correctly
 //   probe-stack [--kb 512] [--render]               ClearScript called from a thread with that much stack
 //
 // Results are printed and appended to results/results.jsonl.
@@ -45,6 +46,7 @@ switch (command)
     case "parallel": return await Parallel();
     case "probe-jint": return Probes.Jint(themeConfig!, perfSources[1].Source);
     case "probe-wasmtime": return Probes.Wasmtime();
+    case "probe-cancel": return await Probes.Cancel(hostName, themeConfig!, perfCases);
     case "probe-stack": return await Probes.Stack(themeConfig!, perfSources, Option("--kb", 512), render);
     default:
         Console.Error.WriteLine($"unknown command {command}");

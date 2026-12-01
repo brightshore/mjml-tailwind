@@ -62,6 +62,8 @@ public sealed class SidecarHost : IMjmlTailwindHost
             while (await stdout.ReadLineAsync() is { } line)
             {
                 var response = JsonSerializer.Deserialize(line, HostsJson.Default.SidecarResponse)!;
+                // id -1: the sidecar couldn't parse a request line, so the stream is out of step.
+                if (response.Id == -1) break;
                 if (!_pending.TryRemove(response.Id, out var tcs)) continue;
                 tcs.TrySetResult(new HostResult
                 {
@@ -80,13 +82,23 @@ public sealed class SidecarHost : IMjmlTailwindHost
         }
         finally
         {
-            // The process ended (or its stdout broke): nothing pending will ever be answered.
-            // TransformAsync checks _closed after registering, so a request that arrives later fails too.
-            Volatile.Write(ref _closed, true);
-            foreach (var id in _pending.Keys)
-                if (_pending.TryRemove(id, out var tcs))
-                    tcs.TrySetException(new IOException("The mjml-tailwind sidecar exited."));
+            // The process ended, or the protocol is lost: nothing pending will ever be answered.
+            Abort();
         }
+    }
+
+    /// <summary>
+    /// Ends the protocol: marks the host closed, stops the sidecar if it is still running, and fails
+    /// every pending request. TransformAsync checks _closed after registering, so a request that
+    /// arrives later fails too.
+    /// </summary>
+    void Abort()
+    {
+        Volatile.Write(ref _closed, true);
+        try { _process!.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+        foreach (var id in _pending.Keys)
+            if (_pending.TryRemove(id, out var tcs))
+                tcs.TrySetException(new IOException("The mjml-tailwind sidecar exited."));
     }
 
     public async Task<HostResult> TransformAsync(string source, bool html, CancellationToken ct = default)
@@ -104,21 +116,29 @@ public sealed class SidecarHost : IMjmlTailwindHost
         try
         {
             await _writeLock.WaitAsync(ct);
-            try
-            {
-                await _process!.StandardInput.WriteLineAsync(line.AsMemory(), ct);
-                await _process.StandardInput.FlushAsync(ct);
-            }
-            finally
-            {
-                _writeLock.Release();
-            }
         }
-        catch (Exception e)
+        catch (OperationCanceledException e)
         {
-            // Cancelled while waiting to write, or the pipe broke: the request never reached the sidecar.
-            if (_pending.TryRemove(id, out var orphan)) orphan.TrySetException(e);
+            // Cancelled before writing: nothing reached the sidecar, so only this request is gone.
+            if (_pending.TryRemove(id, out var orphan)) orphan.TrySetCanceled(e.CancellationToken);
             throw;
+        }
+        try
+        {
+            // Once a write starts it isn't cancelled: a request cut off mid-line would corrupt the
+            // next one. Cancellation still ends the wait for the response, below.
+            await _process!.StandardInput.WriteLineAsync(line.AsMemory(), CancellationToken.None);
+            await _process.StandardInput.FlushAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // The pipe broke partway: part of a line may be in it, so the protocol can't go on.
+            Abort();
+            throw;
+        }
+        finally
+        {
+            _writeLock.Release();
         }
         return await tcs.Task;
     }
@@ -132,9 +152,10 @@ public sealed class SidecarHost : IMjmlTailwindHost
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await _process.WaitForExitAsync(cts.Token);
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or IOException)
         {
-            _process.Kill(entireProcessTree: true);
+            // It didn't exit in time, or its stdin was already broken (Abort killed it).
+            try { _process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
         }
         if (_reader != null) await _reader;
         _process.Dispose();

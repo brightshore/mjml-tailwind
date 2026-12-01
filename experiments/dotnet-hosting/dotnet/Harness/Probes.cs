@@ -73,6 +73,44 @@ public static class Probes
     }
 
     /// <summary>
+    /// 50 concurrent calls, each cancelled after 0-150 ms, then every template once more without
+    /// cancellation: the host must still answer, with the CLI's output, and leave no child behind
+    /// that it doesn't own.
+    /// </summary>
+    public static async Task<int> Cancel(string hostName, string configPath, List<Case> cases)
+    {
+        await using var host = HostFactory.Create(hostName, false);
+        await host.StartAsync(configPath);
+        foreach (var c in cases) await host.TransformAsync(c.Source, false);
+        var before = ProcessMemory.Children(Environment.ProcessId).Length;
+        var random = new Random(1);
+        var outcomes = await Task.WhenAll(Enumerable.Range(0, 50).Select(async i =>
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(random.Next(0, 151)));
+            try
+            {
+                await host.TransformAsync(cases[i % cases.Count].Source, false, cts.Token);
+                return "completed";
+            }
+            catch (OperationCanceledException) { return "cancelled"; }
+            catch (Exception e) { return $"failed: {e.GetType().Name}"; }
+        }));
+        foreach (var g in outcomes.GroupBy(o => o)) Console.WriteLine($"{hostName}: {g.Count()} {g.Key}");
+
+        var wrong = 0;
+        foreach (var c in cases)
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var r = await host.TransformAsync(c.Source, false, limit.Token);
+            if (r.Mjml != c.ExpectedText("mjml")) wrong++;
+        }
+        await Task.Delay(500); // let killed CLI children be reaped
+        var after = ProcessMemory.Children(Environment.ProcessId).Length;
+        Console.WriteLine($"{hostName}: afterwards {cases.Count - wrong}/{cases.Count} templates identical; child processes {before} before, {after} after");
+        return wrong == 0 && after <= before ? 0 : 1;
+    }
+
+    /// <summary>
     /// ClearScript transforms called from a thread with a given stack size. V8 runs wasm on the
     /// calling thread's native stack, so lightningcss's deep recursion depends on it.
     /// </summary>

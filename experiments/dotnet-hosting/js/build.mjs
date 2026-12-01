@@ -2,7 +2,8 @@
 //   - lightningcss.iife.js   lightningcss-wasm's browser build as one classic script (as test/portable.test.ts does)
 //   - cheerio-slim.iife.js   cheerio/slim as a classic script: mjml-browser expects a global `cheerio`
 //   - mjml-browser.js        mjml-browser@6.0.0-alpha.1, unchanged
-//   - mjml-tailwind-sidecar[-native]  the sidecar compiled by `bun build --compile` (when Bun is installed)
+//   - mjml-tailwind-sidecar[-native]  the sidecar compiled by `bun build --compile` (when Bun is installed;
+//                            -native also needs this platform's lightningcss addon)
 //   - expected/<config>/<case>.*  the reference outputs, from `node dist/cli.mjs` (stdin in, stdout out)
 //   - cases.json             every case: input, config, and where its expected outputs are
 // Needs `npm install` and `npm run build` at the repo root, and `npm install` here.
@@ -36,11 +37,37 @@ writeFileSync(join(out, 'cheerio-entry.mjs'), "export * from 'cheerio/slim';\n")
 await iife(join(out, 'cheerio-entry.mjs'), 'cheerio', 'cheerio-slim.iife.js', 'browser');
 copyFileSync(join(here, 'node_modules/mjml-browser/lib/index.js'), join(out, 'mjml-browser.js'));
 
-// The sidecar as single-file binaries, when Bun is installed (see sidecar-bun*.mjs).
-for (const [entry, binary] of [
-  ['sidecar-bun.mjs', 'mjml-tailwind-sidecar'],
-  ['sidecar-bun-native.mjs', 'mjml-tailwind-sidecar-native'],
-]) {
+/**
+ * This machine's lightningcss native addon, named the way lightningcss/node/index.js finds it
+ * (lightningcss-darwin-arm64, lightningcss-linux-x64-gnu...), or undefined when it isn't installed.
+ */
+function nativeAddon() {
+  const parts = [process.platform, process.arch];
+  if (process.platform === 'linux') {
+    const { MUSL, familySync } = require('detect-libc');
+    parts.push(familySync() === MUSL ? 'musl' : process.arch === 'arm' ? 'gnueabihf' : 'gnu');
+  } else if (process.platform === 'win32') parts.push('msvc');
+  try {
+    return require.resolve(`lightningcss-${parts.join('-')}/lightningcss.${parts.join('-')}.node`);
+  } catch {
+    return undefined;
+  }
+}
+
+// The sidecar as single-file binaries, when Bun is installed (see sidecar-bun*.mjs). Bun embeds a
+// .node file only when it is imported by a literal path, so the native build imports this
+// machine's addon through a generated module.
+const sidecars = [['sidecar-bun.mjs', 'mjml-tailwind-sidecar']];
+const addon = nativeAddon();
+if (addon) {
+  writeFileSync(join(out, 'lightningcss-native.mjs'), `export { default } from ${JSON.stringify(addon)};\n`);
+  sidecars.push(['sidecar-bun-native.mjs', 'mjml-tailwind-sidecar-native']);
+} else {
+  console.log(
+    `no lightningcss native addon for ${process.platform}-${process.arch}: skipping mjml-tailwind-sidecar-native`,
+  );
+}
+for (const [entry, binary] of sidecars) {
   const r = spawnSync('bun', ['build', '--compile', '--minify', entry, '--outfile', join(out, binary)], {
     cwd: here,
     encoding: 'utf8',

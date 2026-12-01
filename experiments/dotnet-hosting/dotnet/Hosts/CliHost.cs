@@ -42,6 +42,7 @@ public sealed class CliHost : IMjmlTailwindHost
 
         using var p = Process.Start(psi)!;
         _running.TryAdd(p.Id, 0);
+        var finished = false;
         try
         {
             var stdout = p.StandardOutput.ReadToEndAsync(ct);
@@ -51,6 +52,7 @@ public sealed class CliHost : IMjmlTailwindHost
             await p.WaitForExitAsync(ct);
             var output = await stdout;
             var diagnostics = (await stderr).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            finished = true;
             var failed = p.ExitCode != 0;
             // With --html the CLI prints only the HTML, so the MJML step is not visible here.
             return new HostResult
@@ -63,6 +65,13 @@ public sealed class CliHost : IMjmlTailwindHost
         }
         finally
         {
+            if (!finished)
+            {
+                // Cancelled or failed before the CLI exited: it may still be waiting on stdin, and
+                // disposing the Process object doesn't stop it.
+                try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                await p.WaitForExitAsync(CancellationToken.None);
+            }
             _running.TryRemove(p.Id, out _);
         }
     }

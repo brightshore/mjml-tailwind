@@ -47,6 +47,7 @@ $H verify sidecar                       # every case against the CLI's output, M
 $H coldrepeat clearscript --runs 5      # launch → first transformed template, 5 fresh processes
 $H warm jering --render                 # sequential latency, transform + MJML 6 render
 $H parallel sidecar-pool4 --callers 8 --seconds 10
+$H probe-cancel sidecar                # 50 calls cancelled at random; the host must still answer correctly
 $H probe-jint
 $H probe-wasmtime
 ```
