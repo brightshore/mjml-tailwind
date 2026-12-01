@@ -186,6 +186,90 @@ npx mjml-tailwind theme --config mjml-tailwind.config.json > mjml-theme.css
 - The config file (`.json`, `.js` or `.mjs`) takes the same options as the API. `@plugin` and `@import` paths in it resolve from the config file's folder.
 - Diagnostics go to stderr. The exit code is 1 on any error, or on any warning with `--strict`.
 
+### Serving many templates: `mjml-tailwind serve`
+
+Each one-off CLI call starts Node and compiles the Tailwind design again, about 60 ms per template (230 ms with `--html`). `mjml-tailwind serve` does that once and then answers requests over stdin and stdout for about 1 ms each (2 to 4 ms with HTML), so an app in another language (.NET, Python, Go...) can start it once and stream templates to it.
+
+```sh
+npx mjml-tailwind serve --config mjml-tailwind.config.json [--no-auto-dark] [--strict]
+```
+
+It takes `-c/--config`, `--no-auto-dark` and `--strict`, as the one-off CLI does, and keeps one compiled design for its lifetime. To serve several configs, start one process per config.
+
+#### Protocol 1
+
+This section is the contract hosts code against. A change to anything in it raises `protocol` in the ready line.
+
+**Framing.** Both directions are newline-delimited JSON: one UTF-8 JSON object per line, ended by `\n`. A `\r` before the `\n` is ignored. A request line that is empty or only whitespace gets no response. A last line without `\n` before stdin closes is still read.
+
+**Ready line.** The first line on stdout, written once the design has compiled:
+
+```json
+{"ready":true,"version":"0.2.0","protocol":1,"maxRequestBytes":8388608}
+```
+
+`version` is the package version and `maxRequestBytes` the size limit below. Wait for this line before sending. If the arguments or the config are bad, the process exits 1 with the reason on stderr and never writes it. Ignore fields you don't know, here and in responses: later versions may add some.
+
+**Requests,** one JSON object per line on stdin:
+
+| Field | | |
+|---|---|---|
+| `id` | required | A string or a number, echoed back on the response. It isn't checked for uniqueness. A number is echoed as JSON re-serializes it (`1.0` comes back as `1`, integers beyond 2^53 lose precision), so prefer strings or safe integers. |
+| `source` | required | The MJML template, as a string. |
+| `filename` | optional | A string. It goes on each diagnostic's `filename`, and is the path `mj-include` resolves from when rendering. Absent, diagnostics have no `filename`. |
+| `html` | optional | A boolean. `true` renders the result to HTML with `mjml`, like `--html`. |
+
+Any other field makes the request invalid.
+
+**Maximum line size.** A request line may be at most `maxRequestBytes` bytes (8 MiB, 8,388,608), counted in UTF-8 and excluding the `\n`. A longer line gets one `request-too-large` response with `id: null`, sent as soon as the limit is crossed, and the rest of the line is discarded as it arrives; it is never held in memory.
+
+**Responses,** exactly one JSON object per line on stdout for each non-blank request line:
+
+| Field | |
+|---|---|
+| `id` | The request's `id`. `null` when it couldn't be read: invalid JSON, a line too large, not an object, or `id` missing or not a string or number. When `id` is valid but another field isn't, the error response carries it. |
+| `ok` | `true` when there is no `error` diagnostic (and, with `--strict`, no `warning` diagnostic either), the rule the CLI's exit code follows. Always `false` on an error response. |
+| `mjml` | The rewritten MJML. Present on every response that isn't an error response, unless `html` is. |
+| `html` | The rendered HTML. Present only when the request had `"html": true` and `ok` is `true`. A request with `"html": true` that isn't `ok` isn't rendered and gets `mjml` instead, as the CLI renders nothing when it would exit 1. |
+| `diagnostics` | Always present: an array of the objects `transform` returns, with `severity` (`error`, `warning` or `info`), `code`, `message`, `tag`, `line`, `column` and, where they apply, `className` and `filename` (see [Diagnostics](#diagnostics)). |
+| `error` | Present only on an error response: `{ "code", "message" }`. |
+
+**Error responses** are `{"id", "ok": false, "error": {"code", "message"}, "diagnostics"}`, with no `mjml` or `html`. Codes are stable; messages are for people and may change.
+
+| `error.code` | When | `diagnostics` |
+|---|---|---|
+| `invalid-json` | The line isn't valid JSON. | `[]` |
+| `invalid-request` | Not a JSON object, an unknown field, or `id`, `source`, `filename` or `html` missing or of the wrong type. | `[]` |
+| `request-too-large` | The line is over `maxRequestBytes`. | `[]` |
+| `transform-failed` | The rewrite threw (a bug: template problems are diagnostics, not errors). | `[]` |
+| `mjml-missing` | `"html": true`, but the `mjml` package isn't installed. | The template's diagnostics. |
+| `render-failed` | `mjml` rejected the rewritten template (it renders with `validationLevel: 'strict'`). | The template's diagnostics. |
+
+An error response never stops the process.
+
+```text
+→ {"id":1,"source":"<mjml><mj-body><mj-section class=\"bg-brand\"><mj-column/></mj-section></mj-body></mjml>"}
+← {"id":1,"ok":true,"mjml":"<mjml support-dark-mode=\"true\"><mj-body><mj-section background-color=\"#0a7c5c\" background-color--dark=\"#34d399\"><mj-column/></mj-section></mj-body></mjml>","diagnostics":[]}
+→ {"id":2,"source":"<mjml><mj-body><mj-text class=\"text-nope\">x</mj-text></mj-body></mjml>"}
+← {"id":2,"ok":false,"mjml":"<mjml><mj-body><mj-text>x</mj-text></mj-body></mjml>","diagnostics":[{"severity":"error","code":"unknown-class",...}]}
+→ {"id":3,"source":
+← {"id":null,"ok":false,"error":{"code":"invalid-json","message":"..."},"diagnostics":[]}
+```
+
+**Ordering.** Requests are handled one at a time, and responses always come back in the order the request lines were received, error responses included. So a response with `id: null` belongs to the oldest request still unanswered. You may send many requests without waiting for responses. Each response is written as one whole line, so a slow render never mixes into another response. One process uses one CPU core: for throughput, run several and spread requests across them.
+
+**Stdout carries the protocol only.** Everything else, including mjml's warnings and anything a config file or plugin prints, goes to stderr. Read stderr (into your logs, say) rather than leaving its pipe unread, or a chatty process can block on it.
+
+**Backpressure.** The process stops reading stdin while 64 requests, or more than 16 MiB of requests, are waiting to be answered, and stops answering while stdout isn't being read. A single request of any size up to the line limit is always accepted.
+
+**Stdin close.** Closing stdin is the normal way to stop: the process answers every request line it has read, including a last line without `\n`, then exits 0.
+
+**SIGTERM** (or SIGINT). The process stops reading at once, drops the requests it hasn't answered, including one in progress, and exits 0. Responses already written get up to half a second to flush. If they don't flush in that time, the last line may be cut off: discard a final line that has no `\n`.
+
+**Exit codes.** `0` after stdin closes or on SIGTERM/SIGINT. `1` when it can't start (no ready line was written) or when writing to stdout fails because the host stopped reading.
+
+**When the process exits,** for any reason, a request it hasn't answered never will be. Fail every pending request then, and any sent afterwards, rather than waiting on them. Restart the process if you need it again.
+
 ## Editor completions
 
 Tailwind's VS Code extension can complete classes in `.mjml` files. Write your theme out as a CSS file:
