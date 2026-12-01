@@ -1,0 +1,16 @@
+{
+  "base": "../../../test/fixtures",
+  "css": "@plugin \"./plugin.mjs\";",
+  "theme": {
+    "colors": {
+      "brand": { "light": "#0a7c5c", "dark": "#34d399" },
+      "ink": { "light": "#111827", "dark": "#f3f4f6" },
+      "muted": { "light": "#6b7280", "dark": "#9ca3af" },
+      "paper": { "light": "#ffffff", "dark": "#1f2937" },
+      "canvas": { "light": "#f3f4f6", "dark": "#111827" }
+    },
+    "fonts": {
+      "body": "\"Helvetica Neue\", Helvetica, Arial, sans-serif"
+    }
+  }
+}

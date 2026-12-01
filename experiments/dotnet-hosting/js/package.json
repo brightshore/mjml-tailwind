@@ -1,0 +1,12 @@
+{
+  "name": "mjml-tailwind-dotnet-hosting-experiment",
+  "private": true,
+  "type": "module",
+  "description": "JS side of the .NET hosting experiment: sidecar, Jering module, engine bundles and reference outputs.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "mjml-browser": "6.0.0-alpha.1"
+  }
+}

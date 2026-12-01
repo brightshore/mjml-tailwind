@@ -1,0 +1,7 @@
+js/out/
+js/node_modules/
+dotnet/**/bin/
+dotnet/**/obj/
+dotnet/BenchmarkDotNet.Artifacts/
+dotnet/publish/
+results/results.jsonl

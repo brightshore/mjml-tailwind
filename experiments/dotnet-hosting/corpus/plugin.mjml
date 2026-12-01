@@ -1,0 +1,9 @@
+<mjml>
+  <mj-body class="bg-canvas">
+    <mj-section class="bg-paper py-6">
+      <mj-column>
+        <mj-text class="font-body text-ink uppercase tracking-brand text-sm">Release notes</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

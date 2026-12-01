@@ -1,0 +1,80 @@
+<mjml>
+  <mj-head>
+    <mj-title>Monthly newsletter</mj-title>
+    <mj-preview>What shipped this month</mj-preview>
+  </mj-head>
+  <mj-body class="bg-canvas">
+    <mj-section class="pt-10 pb-4 mobile:pt-4">
+      <mj-column class="bg-paper rounded-xl border border-gray-200 dark:border-gray-700">
+        <mj-image src="https://placehold.co/560x240/0a7c5c/ffffff?text=November" alt="" class="rounded-t-xl m-0" />
+        <mj-text class="font-body text-3xl font-bold text-ink mx-6 mt-6 mb-0 max-sm:text-2xl leading-tight">
+          November, in five minutes
+        </mj-text>
+        <mj-text class="font-body text-base text-muted mx-6 my-3 [mso-line-height-rule:exactly] leading-relaxed">
+          <p class="m-0">Hi {{ firstName }}, here is what changed in the projects you follow.</p>
+          <p class="mt-3 mb-0">Read the summary, or <a href="{{ settingsUrl }}" class="text-brand underline hover:no-underline">change how often we write</a>.</p>
+        </mj-text>
+        <mj-button href="{{ digestUrl }}" class="bg-brand text-white font-body font-semibold rounded-full px-8 py-3 mb-6 mx-auto mobile:w-full hover:bg-[#086a4e]">
+          Read the digest
+        </mj-button>
+      </mj-column>
+    </mj-section>
+    <mj-section class="px-4 py-2">
+      <mj-column class="bg-paper rounded-lg p-4">
+        <mj-text class="font-body text-xs uppercase tracking-wider text-muted">Shipped</mj-text>
+        <mj-text class="font-body text-lg font-semibold text-ink mt-1">Dark mode everywhere</mj-text>
+        <mj-text class="font-body text-sm text-muted leading-6">Every screen now follows your system setting, including the editor and the reports.</mj-text>
+      </mj-column>
+      <mj-column class="bg-paper rounded-lg p-4">
+        <mj-text class="font-body text-xs uppercase tracking-wider text-muted">Faster</mj-text>
+        <mj-text class="font-body text-lg font-semibold text-ink mt-1">Search in 40 ms</mj-text>
+        <mj-text class="font-body text-sm text-muted leading-6">The new index answers most queries before you finish typing.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section class="bg-paper px-4 py-6 mt-4">
+      <mj-column>
+        <mj-text class="font-body text-xl font-bold text-ink">Top projects</mj-text>
+        <mj-table class="font-body text-sm text-ink">
+          <tr class="bg-gray-100 dark:bg-gray-800">
+            <th class="px-2 py-2 text-left">Project</th>
+            <th class="px-2 py-2 text-right">Stars</th>
+            <th class="px-2 py-2 text-right max-sm:hidden">Change</th>
+          </tr>
+          {{#each projects}}
+          <tr>
+            <td class="px-2 py-2 border-b border-gray-200">{{ this.name }}</td>
+            <td class="px-2 py-2 text-right border-b border-gray-200">{{ this.stars }}</td>
+            <td class="px-2 py-2 text-right border-b border-gray-200 text-emerald-600 dark:text-emerald-400">{{ this.change }}</td>
+          </tr>
+          {{/each}}
+        </mj-table>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{#each posts}}</mj-raw>
+    <mj-section class="bg-paper px-4">
+      <mj-column width="33%">
+        <mj-image src="{{ this.image }}" alt="{{ this.alt }}" class="rounded-md m-0 w-[160px] mobile:w-full" />
+      </mj-column>
+      <mj-column width="67%">
+        <mj-text class="font-body text-base font-semibold text-ink my-1">{{ this.title }}</mj-text>
+        <mj-text class="font-body text-sm text-muted my-1 leading-snug">{{ this.summary }}</mj-text>
+        <mj-button href="{{ this.url }}" class="bg-transparent text-brand border border-brand rounded-md px-4 py-2 text-sm font-medium ml-auto mobile:mx-auto">
+          Read more
+        </mj-button>
+      </mj-column>
+    </mj-section>
+    <mj-raw>{{/each}}</mj-raw>
+    <mj-section class="py-8">
+      <mj-column>
+        <mj-divider class="border-gray-300 dark:border-gray-600 border-t mx-6" />
+        <mj-text class="font-body text-xs text-muted text-center mx-6">
+          You are receiving this because you follow projects on Example.
+          <a href="{{ unsubscribeUrl }}" class="text-muted underline">Unsubscribe</a>
+        </mj-text>
+        <mj-social class="mx-auto">
+          <mj-social-element name="github" href="https://github.com/example" class="bg-ink rounded-full">GitHub</mj-social-element>
+        </mj-social>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

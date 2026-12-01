@@ -1,7 +1,16 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!dist", "!examples/**/*.html", "!src/generated", "!**/*.md"]
+    "includes": [
+      "**",
+      "!dist",
+      "!examples/**/*.html",
+      "!src/generated",
+      "!**/*.md",
+      "!experiments/dotnet-hosting/js/out",
+      "!experiments/dotnet-hosting/js/node_modules",
+      "!experiments/dotnet-hosting/dotnet"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
