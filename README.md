@@ -196,6 +196,8 @@ npx mjml-tailwind serve --config mjml-tailwind.config.json [--no-auto-dark] [--s
 
 It takes `-c/--config`, `--no-auto-dark` and `--strict`, as the one-off CLI does, and keeps one compiled design for its lifetime. To serve several configs, start one process per config.
 
+**From .NET,** the [`MjmlTailwind` NuGet package](dotnet/README.md) hosts `serve` for you. It handles restarts, pipelining, cancellation and a result cache, falls back to the one-off CLI if you enable it, and supports Native AOT.
+
 #### Protocol 1
 
 This section is the contract hosts code against. A change to anything in it raises `protocol` in the ready line.

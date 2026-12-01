@@ -27,3 +27,32 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+
+  dotnet:
+    name: .NET package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # The tests run against the built CLI, dist/cli.mjs, and the mjml it renders HTML with.
+      - run: npm ci
+        working-directory: .
+      - run: npm run build
+        working-directory: .
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: dotnet/global.json
+      # Warnings are errors (Directory.Build.props), trim and AOT analysis included.
+      - run: dotnet build MjmlTailwind.slnx -c Release
+      - run: dotnet test MjmlTailwind.slnx -c Release --no-build
+      - run: dotnet pack MjmlTailwind.slnx -c Release --no-build -o artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: dotnet/artifacts/*.nupkg
