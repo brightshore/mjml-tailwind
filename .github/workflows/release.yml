@@ -1,11 +1,17 @@
 name: Release
 
-# shiprig-action keeps a version PR open while changesets are pending; merging it publishes to
-# npm, pushes the v<version> tag and creates the GitHub release.
+# shiprig-action keeps a version PR open while changesets are pending; merging it publishes
+# mjml-tailwind to npm and MjmlTailwind and MjmlTailwind.DependencyInjection to NuGet, all at the
+# same version (a `fixed` group in .changeset/config.json), then pushes the tags and creates the
+# GitHub release.
 #
 # npm trusted publishing (OIDC): no npm token. The trusted publisher on npm points at this file,
 # .github/workflows/release.yml, so keep the name. npm accepts provenance only from GitHub-hosted
 # runners, so this job stays on ubuntu-latest.
+#
+# NuGet trusted publishing: NuGet/login exchanges this job's OIDC token for an API key that lasts
+# an hour, and shiprig reads it from NUGET_API_KEY (`dotnet.auth` in .changeset/config.json). The
+# nuget.org policy also points at this file. NUGET_USER is the nuget.org account that owns it.
 on:
   push:
     branches: [main]
@@ -19,7 +25,7 @@ jobs:
     permissions:
       contents: write # version commits, tags, GitHub releases
       pull-requests: write # the version PR
-      id-token: write # npm trusted publishing (OIDC) and provenance
+      id-token: write # npm and NuGet trusted publishing (OIDC), npm provenance
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +42,54 @@ jobs:
       - name: Install shiprig
         run: npm install -g @rigsmith/shiprig@1.29.0
 
-      - uses: rigsmith/shiprig-action@v0
+      # While a release is pending, the action only updates the version PR. With none pending it
+      # takes the publish path, so the .NET SDK and the NuGet key are needed only then. Same check
+      # as the action's own: `shiprig status`, where no plan file means nothing pending.
+      - name: Check for a pending release
+        id: pending
+        run: |
+          plan="$RUNNER_TEMP/release-plan.json"
+          shiprig status --output "$plan"
+          releases=0
+          if [ -f "$plan" ]; then releases=$(jq '.releases | length' "$plan"); fi
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+
+      # Only main publishes: a run started by hand on another branch never gets a NuGet key.
+      - uses: actions/setup-dotnet@v6
+        if: steps.pending.outputs.releases == '0' && github.ref == 'refs/heads/main'
+        with:
+          global-json-file: global.json
+
+      # Nothing pending doesn't mean there is something to publish, so a failed login is judged by
+      # the next step rather than failing the run here.
+      - name: NuGet login (trusted publishing)
+        id: nuget-login
+        if: steps.pending.outputs.releases == '0' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # A failed login fails the run only when shiprig's publish plan lists something: a package
+      # not on its registry yet, or one whose tag is missing. Either way `shiprig publish` needs the
+      # NuGet key. Without this step shiprig would still refuse the empty key, at the first NuGet
+      # package and before npm, but this says why and stops before the action starts.
+      - name: Stop if the NuGet login failed and a publish is due
+        if: steps.nuget-login.outcome == 'failure'
+        run: |
+          plan="$RUNNER_TEMP/publish-plan.json"
+          shiprig publish-plan --output "$plan"
+          due=$(jq '[.plan[][]] | length' "$plan")
+          if [ "$due" != 0 ]; then
+            echo "::error title=NuGet login failed::NuGet login failed, fix the trusted publishing setup (the nuget.org policy and the NUGET_USER secret: see Releasing in the README). $due package(s) are waiting to publish or tag."
+            exit 1
+          fi
+          echo "The NuGet login failed, but nothing is waiting to publish."
+
+      # Pinned to a commit, like NuGet/login above: it publishes with npm's OIDC trust and the NuGet
+      # key. To update, pin the commit of a newer release tag.
+      - uses: rigsmith/shiprig-action@fcabd796842f61a76ab0146299e26898d1700c3c # v0.8.3
         with:
           publish-script: shiprig publish --yes
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}

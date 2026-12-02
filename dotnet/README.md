@@ -33,6 +33,8 @@ dotnet add package MjmlTailwind.DependencyInjection   # optional: AddMjmlTailwin
 
 The package needs an mjml-tailwind version with `serve` (0.2.0 or later). With an older one, see [Fallback](#fallback-to-the-one-off-cli).
 
+`MjmlTailwind` and `MjmlTailwind.DependencyInjection` are released with the npm package, from the same commit and at the same version: `MjmlTailwind` 0.2.0 goes with `mjml-tailwind` 0.2.0. Installing the same version of each is the simplest way to stay matched.
+
 ### Finding the CLI
 
 With `CliPath` unset, the client looks for `node_modules/.bin/mjml-tailwind` in these directories, in order, and uses the first it finds:
@@ -219,3 +221,5 @@ dotnet build                   # warnings are errors, trim and AOT analysis incl
 dotnet test
 dotnet pack -c Release -o artifacts
 ```
+
+The packages take their version from `Directory.Build.props`, which the release keeps equal to `package.json`'s. Releasing is described in [the main README](../README.md#releasing).

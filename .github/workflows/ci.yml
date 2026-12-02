@@ -47,7 +47,7 @@ jobs:
         working-directory: .
       - uses: actions/setup-dotnet@v4
         with:
-          global-json-file: dotnet/global.json
+          global-json-file: global.json
       # Warnings are errors (Directory.Build.props), trim and AOT analysis included.
       - run: dotnet build MjmlTailwind.slnx -c Release
       - run: dotnet test MjmlTailwind.slnx -c Release --no-build

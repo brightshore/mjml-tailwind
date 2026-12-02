@@ -5,7 +5,11 @@
   "updateInternalDependencies": "patch",
   "ignore": [],
   "linked": [],
-  "fixed": [],
+  "fixed": [["mjml-tailwind", "MjmlTailwind", "MjmlTailwind.DependencyInjection"]],
+  "dotnet": {
+    "sourcePath": "dotnet/src",
+    "auth": "env:NUGET_API_KEY"
+  },
   "forgeRelease": {
     "mode": "combined",
     "tag": "v${version}",
