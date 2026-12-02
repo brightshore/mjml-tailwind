@@ -21,6 +21,8 @@ concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
   release:
+    # Only main releases: a run started by hand on another branch never reaches npm or NuGet.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # version commits, tags, GitHub releases
