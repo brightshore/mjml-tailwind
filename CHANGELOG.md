@@ -1,5 +1,15 @@
 # mjml-tailwind
 
+## 0.2.0
+
+### Minor Changes
+
+- Add `mjml-tailwind serve`: a long-lived process that compiles the Tailwind design once and answers newline-delimited JSON requests on stdin, so apps in other languages (such as .NET) can rewrite and render templates for about a millisecond each instead of starting the CLI per template. The protocol (ready line, request and response shapes, error codes and shutdown) is documented in the README's CLI section.
+
+### Patch Changes
+
+- Ship `THIRD_PARTY_NOTICES.md` in the package, with the license notices for the third-party code it bundles: Tailwind CSS in the portable builds (`mjml-tailwind/portable` and `mjml-tailwind/portable/iife`), and the tables generated from MJML and `color-name`.
+
 ## 0.1.0
 
 ### 🚀 Enhancements

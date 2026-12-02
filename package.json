@@ -1,6 +1,6 @@
 {
   "name": "mjml-tailwind",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write MJML 6 emails with Tailwind CSS v4 classes: compiled to native MJML attributes, with dark mode, mobile variants and arbitrary values.",
   "license": "MIT",
   "author": "John Campion Jr",
