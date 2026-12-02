@@ -7,9 +7,7 @@
   "linked": [],
   "fixed": [["mjml-tailwind", "MjmlTailwind", "MjmlTailwind.DependencyInjection"]],
   "dotnet": {
-    "sourcePath": "dotnet/src",
-    "packageSource": "https://api.nuget.org/v3/index.json",
-    "auth": "env:NUGET_API_KEY"
+    "sourcePath": "dotnet/src"
   },
   "forgeRelease": {
     "mode": "combined",
